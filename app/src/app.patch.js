@@ -825,14 +825,15 @@
     card.id = 'cmDeskSecurity';
     card.innerHTML =
       '<h3>' + gxIc('lock') + ' 安全（桌面版）</h3>' +
-      '<div class="gxSec-hint">登录密码 = 打开应用时输入；管理员密码 = 敏感操作授权（清空数据、改登录密码）。均不可找回，请牢记。</div>' +
+      '<div class="gxSec-hint">登录密码 = 打开应用时输入；管理员密码 = 敏感操作授权（清空数据、改登录密码）。忘了不要紧：登录页点「忘记密码 → 本机重置」，只清密码，数据一条不动。</div>' +
       '<div class="gxSec-row"><span class="gxSec-k">登录密码</span><span class="gxSec-state" id="gxSecLoginState"></span>' +
       '<span class="gxSec-acts"><button class="btn btn-outline btn-sm" id="gxSecLoginEdit">' + gxIc('pen-line') + ' 修改</button>' +
       '<button class="btn btn-outline btn-sm" id="gxSecLoginOff" style="color:var(--danger,#B42318)">' + gxIc('x') + ' 关闭</button></span></div>' +
       '<div class="gxSec-row"><span class="gxSec-k">管理员密码</span><span class="gxSec-state" id="gxSecAdminState"></span>' +
       '<span class="gxSec-acts"><button class="btn btn-outline btn-sm" id="gxSecAdminEdit">' + gxIc('pen-line') + ' 修改</button>' +
       '<button class="btn btn-outline btn-sm" id="gxSecAdminOff" style="color:var(--danger,#B42318)">' + gxIc('x') + ' 关闭</button></span></div>' +
-      '<div class="gxSec-note">修改/关闭「登录密码」时若已设置管理员密码，需先验证管理员密码；关闭登录密码后回到零密码模式（打开即用）。</div>' +
+      '<div class="gxSec-note">修改/关闭「登录密码」时若已设置管理员密码，需先验证管理员密码；关闭登录密码后回到零密码模式（打开即用）。<br>忘记密码时：登录页 →「忘记密码 → 本机重置」，三步（先导出备份 / 输入「解除本机密码」/ 等 60 秒），只清密码不动数据。</div>' +
+      '<div id="gxSecAudit" style="margin-top:10px;font-size:12px;line-height:1.7;color:var(--text-muted)"></div>' +
       '<div style="margin-top:8px;font-size:12px;color:var(--text-muted)">© 2026 chee · 班主任工作台 · 保留所有权利</div>';
     anchor.parentNode.insertBefore(card, anchor);
     function gxSec(name) { return document.getElementById(name); }
@@ -842,6 +843,22 @@
       gxSec('gxSecLoginEdit').style.visibility = '';
       gxSec('gxSecLoginOff').style.visibility = userLoginPwdSet() ? '' : 'hidden';
       gxSec('gxSecAdminOff').style.visibility = userAdminPwdSet() ? '' : 'hidden';
+      var au = gxSec('gxSecAudit');
+      if (au) {
+        var list = cmAuditList();
+        if (!list.length) { au.innerHTML = '重置记录：无'; }
+        else {
+          var rows = [];
+          for (var i = 0; i < list.length && i < 5; i++) {
+            var r = list[i];
+            var dt = new Date(r.at).toLocaleString('zh-CN');
+            if (r.act === 'reset') rows.push(dt + ' · 重置密码（当时学生 ' + r.students + ' 人 / 记录 ' + r.records + ' 条）');
+            else if (r.act === 'count-mismatch') rows.push(dt + ' · ⚠ 数量异常 ' + r.before + '→' + r.after);
+            else rows.push(dt + ' · ' + (r.act || '事件'));
+          }
+          au.innerHTML = '重置记录（最多 20 条）：<br>' + rows.join('<br>');
+        }
+      }
     }
     function doSetLogin(a) {
       lsSet(K_LOGIN, window.hashPwd(a)); lsDel(LS_NOPWD); refreshState();
@@ -881,6 +898,291 @@
     };
     refreshState();
   }
+
+  /* ---------- 6.5 忘记登录密码 · 本机保底重置（v1.7.13 · 老板 2026-11-30 选 D） ----------
+     设计前提：数据不加密，密码是「防顺手翻看」的软锁，不是密码学保护。
+     所以这里的目标不是「防破解」（拦不住能改 localStorage 的人），而是「别让人因为忘了密码丢光数据」。
+     铁律：只动密码键，绝不碰 state；重置前后必须核对学生数/记录数。 */
+  var K_PWD_OFF = 'cm_login_pwd_off';
+  var K_AUDIT = 'cm_pwd_audit';
+  var K_RESET_AT = 'cm_pwd_reset_at';
+  var RESET_PHRASE = '解除本机密码';
+  var RESET_WAIT = 60;
+
+  function cmDataCounts() {
+    var o = { students: -1, records: -1 };
+    try {
+      if (typeof state !== 'undefined' && state) {
+        o.students = (state.students || []).length;
+        o.records = (state.operations || []).length;
+      }
+    } catch (e) {}
+    return o;
+  }
+  function cmLastExport() {
+    try { if (typeof state !== 'undefined' && state) return state.lastExport || ''; } catch (e) {}
+    return '';
+  }
+  function cmAuditAdd(rec) {
+    try {
+      var list = JSON.parse(lsGet(K_AUDIT) || '[]');
+      if (!list || list.length === undefined) list = [];
+      list.unshift(rec);
+      if (list.length > 20) list.length = 20;
+      lsSet(K_AUDIT, JSON.stringify(list));
+    } catch (e) {}
+  }
+  function cmAuditList() {
+    try { var l = JSON.parse(lsGet(K_AUDIT) || '[]'); return (l && l.length) ? l : []; } catch (e) { return []; }
+  }
+
+  function cmResetPwdNow() {
+    var before = cmDataCounts();
+    lsDel(K_LOGIN);
+    lsDel(K_ADMIN);
+    lsDel(USER_SET_ADMIN);
+    lsSet(LS_NOPWD, '1');          // 桌面版零密码面板
+    lsSet(K_PWD_OFF, '1');         // 网页版首帧免密（cm-nolock），两个标记都写才不会撞上默认密码 202602
+    try { sessionStorage.setItem('classManagerUnlocked', '1'); } catch (e) {}
+    var after = cmDataCounts();
+    cmAuditAdd({
+      at: Date.now(), act: 'reset',
+      students: after.students, records: after.records,
+      ver: (typeof D !== 'undefined' && D && D.version) || ''
+    });
+    if (before.students >= 0 && after.students !== before.students) {
+      cmAuditAdd({ at: Date.now(), act: 'count-mismatch', before: before.students, after: after.students });
+    }
+    lsSet(K_RESET_AT, String(Date.now()));
+    location.reload();
+  }
+
+  var CM_FGBTN = 'padding:8px 16px;border-radius:9px;font-size:13.5px;cursor:pointer;border:1px solid var(--border,#E6DECD);background:transparent;color:inherit';
+  var CM_FGPRIMARY = 'padding:8px 16px;border-radius:9px;font-size:13.5px;cursor:pointer;border:1px solid var(--primary,#8B6B3D);background:var(--primary,#8B6B3D);color:#fff';
+
+  /* 冷静期秒数：测试沙箱可通过 __CM_DESK_TEST.resetWaitOverride 缩短，生产恒为 60 */
+  function cmResetWait() {
+    try {
+      var o = window.__CM_DESK_TEST && +window.__CM_DESK_TEST.resetWaitOverride;
+      if (o > 0) return o;
+    } catch (e) {}
+    return RESET_WAIT;
+  }
+
+  function cmForgotWizard() {
+    var old = document.getElementById('cmForgotMask');
+    if (old) old.remove();
+    var mask = el('div');
+    mask.id = 'cmForgotMask';
+    mask.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+    var card = el('div');
+    card.style.cssText = 'width:min(460px,100%);max-height:86vh;overflow:auto;background:var(--card,#fff);color:var(--text,#222);border-radius:14px;padding:22px;box-sizing:border-box;box-shadow:0 18px 48px rgba(0,0,0,.28)';
+    mask.appendChild(card);
+    document.body.appendChild(mask);
+
+    var timerId = null;
+    var exported = false, ackManual = false;
+
+    function close() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      mask.remove();
+    }
+    function head(title, sub) {
+      return '<div style="font-size:17px;font-weight:700;margin-bottom:8px">' + title + '</div>' +
+        (sub ? '<div style="font-size:12.5px;line-height:1.75;color:var(--text-secondary,#666);margin-bottom:14px">' + sub + '</div>' : '');
+    }
+    function row(html) {
+      return '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">' + html + '</div>';
+    }
+
+    /* --- 第 0 步：讲清代价 --- */
+    function stepIntro() {
+      card.innerHTML =
+        head('忘记登录密码', '这是本机保底通道，专为「密码、管理员密码全都想不起来」的情况准备。') +
+        '<div style="font-size:13px;line-height:1.9;padding:12px 14px;border-radius:10px;background:var(--row-bg,#FBF8F1);border:1px solid var(--border,#E6DECD)">' +
+        '① 先导出一份完整数据备份<br>' +
+        '② 重置只清密码，学生名单、学分、考勤请假一条都不动<br>' +
+        '③ 重置后进入无密码模式，打开即用；建议随即重新设密码' +
+        '</div>' +
+        '<div style="font-size:12.5px;line-height:1.75;color:var(--danger,#B42318);margin-top:12px">' +
+        '注意：能拿到这台电脑的人也能走这个流程。登录密码原本只防顺手翻看；要真正保护学生数据，请开启 Windows 登录密码与磁盘加密。' +
+        '</div>' +
+        row('<button id="cmFgCancel" style="' + CM_FGBTN + '">取消</button>' +
+          '<button id="cmFgStart" style="' + CM_FGPRIMARY + '">开始重置（3 步）</button>');
+      card.querySelector('#cmFgCancel').onclick = close;
+      card.querySelector('#cmFgStart').onclick = stepBackup;
+    }
+
+    /* --- 第 1 步：强制备份 --- */
+    function stepBackup() {
+      card.innerHTML =
+        head('第 1 步 / 共 3 步 · 先导出备份', '重置不会动数据，但按规矩先留一份。备份会由系统弹出保存框，可选「下载」文件夹。') +
+        '<div id="cmFgBk" style="font-size:13px;line-height:1.75;padding:10px 12px;border-radius:9px;background:var(--row-bg,#FBF8F1);border:1px solid var(--border,#E6DECD)">尚未导出备份。</div>' +
+        '<label id="cmFgAckWrap" style="display:none;align-items:flex-start;gap:8px;margin-top:12px;font-size:13px;line-height:1.6;cursor:pointer">' +
+        '<input type="checkbox" id="cmFgAck" style="margin-top:3px">' +
+        '<span>我已在「下载」文件夹里确认到刚才那份备份文件</span></label>' +
+        '<div id="cmFgBkErr" style="min-height:18px;font-size:12.5px;color:var(--danger,#B42318);margin-top:8px"></div>' +
+        row('<button id="cmFgCancel" style="' + CM_FGBTN + '">取消</button>' +
+          '<button id="cmFgExport" style="' + CM_FGBTN + '">导出数据备份</button>' +
+          '<button id="cmFgNext" style="' + CM_FGPRIMARY + ';display:none">下一步</button>');
+
+      var bk = card.querySelector('#cmFgBk');
+      var next = card.querySelector('#cmFgNext');
+      var ackWrap = card.querySelector('#cmFgAckWrap');
+      var ack = card.querySelector('#cmFgAck');
+      card.querySelector('#cmFgCancel').onclick = close;
+
+      ack.onchange = function () {
+        ackManual = !!ack.checked;
+        next.style.display = ackManual ? '' : 'none';
+      };
+      next.onclick = function () { if (exported || ackManual) stepPhrase(); };
+
+      card.querySelector('#cmFgExport').onclick = function () {
+        card.querySelector('#cmFgBkErr').textContent = '';
+        var prev = cmLastExport();
+        try {
+          if (typeof window.exportData !== 'function') throw new Error('no-export');
+          window.exportData();
+        } catch (e) {
+          bk.innerHTML = '导出入口不可用（可能处于受限模式）。请先关闭本窗口，手动到「设置 → 💾 导出数据」备份后再回来。';
+          return;
+        }
+        var now = cmLastExport();
+        if (now && now !== prev) {
+          exported = true;
+          var dtStr = now;
+          try { var dt = new Date(now); if (!isNaN(dt.getTime())) dtStr = dt.toLocaleString('zh-CN'); } catch (e) {}
+          bk.innerHTML = '<span style="color:var(--success,#2F7D4F)">备份已生成（' + dtStr + '）。确认文件已出现在保存位置后点「下一步」。</span>';
+          ackWrap.style.display = 'none';
+          next.style.display = '';
+        } else {
+          bk.innerHTML = '没能确认备份已生成（可能点了取消）。可以再点一次「导出数据备份」，或自己到「下载」文件夹确认文件确实存在。';
+          ackWrap.style.display = 'flex';
+          next.style.display = 'none';
+          ack.checked = false;
+          ackManual = false;
+        }
+      };
+    }
+
+    /* --- 第 2 步：中文短语 --- */
+    function stepPhrase() {
+      card.innerHTML =
+        head('第 2 步 / 共 3 步 · 防误触确认', '请手动输入下面这 6 个字，防止手滑。') +
+        '<div style="font-size:20px;font-weight:700;letter-spacing:3px;text-align:center;padding:14px;border-radius:10px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);margin-bottom:12px">' + RESET_PHRASE + '</div>' +
+        '<input id="cmFgPhrase" autocomplete="off" placeholder="在此输入" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1px solid var(--border,#E6DECD);background:var(--card,#fff);color:inherit;font-size:15px;text-align:center;letter-spacing:2px">' +
+        '<div id="cmFgPErr" style="min-height:18px;font-size:12.5px;color:var(--danger,#B42318);margin-top:6px"></div>' +
+        row('<button id="cmFgCancel" style="' + CM_FGBTN + '">取消</button>' +
+          '<button id="cmFgNext2" style="' + CM_FGPRIMARY + '">继续</button>');
+      card.querySelector('#cmFgCancel').onclick = close;
+      var inp = card.querySelector('#cmFgPhrase');
+      var err = card.querySelector('#cmFgPErr');
+      function go() {
+        var v = String(inp.value || '').replace(/\s/g, '');
+        if (v !== RESET_PHRASE) { err.textContent = '请完整输入「' + RESET_PHRASE + '」'; inp.focus(); return; }
+        stepWait();
+      }
+      card.querySelector('#cmFgNext2').onclick = go;
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+      inp.focus();
+    }
+
+    /* --- 第 3 步：冷静期 --- */
+    function stepWait() {
+      var wait = cmResetWait();
+      card.innerHTML =
+        head('第 3 步 / 共 3 步 · 冷静期', wait + ' 秒内可随时取消。倒计时结束后点「确认重置」，本机登录密码与管理员密码将被清除，数据原样保留。') +
+        '<div id="cmFgCd" style="font-size:36px;font-weight:700;text-align:center;padding:14px 0;color:var(--primary,#8B6B3D)">' + wait + '</div>' +
+        '<div id="cmFgCdTip" style="font-size:12.5px;color:var(--text-secondary,#666);text-align:center">请稍等，给自己留出反悔的时间</div>' +
+        row('<button id="cmFgCancel" style="' + CM_FGBTN + '">取消（不重置）</button>' +
+          '<button id="cmFgGo" style="' + CM_FGBTN + ';opacity:.45;cursor:not-allowed" disabled>确认重置</button>');
+
+      var left = wait;
+      var cd = card.querySelector('#cmFgCd');
+      var tip = card.querySelector('#cmFgCdTip');
+      var go = card.querySelector('#cmFgGo');
+      card.querySelector('#cmFgCancel').onclick = close;
+      go.onclick = function () {
+        if (go.disabled) return;
+        go.disabled = true;
+        go.textContent = '正在重置…';
+        cmResetPwdNow();
+      };
+      timerId = setInterval(function () {
+        left--;
+        cd.textContent = left > 0 ? String(left) : '0';
+        if (left <= 0) {
+          clearInterval(timerId); timerId = null;
+          cd.textContent = '可以了';
+          tip.textContent = '数据不受影响，只清密码';
+          go.disabled = false;
+          go.style.cssText = CM_FGPRIMARY;
+        }
+      }, 1000);
+    }
+
+    mask.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+    stepIntro();
+  }
+
+  /* 登录页「忘记密码」入口：替换网页版那句死文案（「联系管理员重置」= 没有功能） */
+  function patchForgotPwd() {
+    var help = document.querySelector('#loginOverlay .login-help');
+    if (!help) return;
+    if (help.getAttribute('data-cmforgot') === '1') return;
+    if ((help.textContent || '').indexOf('忘记密码') < 0) return;
+    help.setAttribute('data-cmforgot', '1');
+    help.innerHTML = '忘记密码？<a href="javascript:void(0)" id="cmForgotLink" style="color:var(--primary,#8B6B3D);text-decoration:underline">本机重置</a>';
+    var a = help.querySelector('#cmForgotLink');
+    if (a) a.onclick = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); cmForgotWizard(); };
+  }
+  function cmWatchLoginHelp() {
+    var ov = document.getElementById('loginOverlay');
+    if (!ov) return;
+    patchForgotPwd();
+    try {
+      new MutationObserver(function () { patchForgotPwd(); }).observe(ov, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+
+  /* 重置后的提示条：7 天内每次启动都提醒，点「我知道了」当次会话不再出现 */
+  function cmPwdResetBanner() {
+    var t = parseInt(lsGet(K_RESET_AT) || '0', 10);
+    if (!t) return;
+    if (Date.now() - t > 7 * 86400000) return;
+    try { if (sessionStorage.getItem('cm_pwd_reset_ack') === '1') return; } catch (e) {}
+    var iv = setInterval(function () {
+      var app = document.querySelector('.app');
+      if (!app || !app.offsetParent) return;
+      clearInterval(iv);
+      if (document.getElementById('cmPwdResetBar')) return;
+      var bar = el('div');
+      bar.id = 'cmPwdResetBar';
+      bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:9000;max-width:min(560px,92vw);box-sizing:border-box;padding:12px 14px;border-radius:12px;background:var(--card,#fff);color:var(--text,#222);border:1px solid var(--border,#E6DECD);box-shadow:0 10px 28px rgba(0,0,0,.18);font-size:13px;line-height:1.65;display:flex;gap:12px;align-items:flex-start';
+      bar.innerHTML = '<div style="flex:1">本机登录密码已于 ' + new Date(t).toLocaleString('zh-CN') +
+        ' 被重置，全部数据完好。建议现在到「设置 → 🔐 安全（桌面版）」重新设置登录密码。</div>' +
+        '<button id="cmPwdResetAck" style="flex:none;padding:4px 10px;border-radius:8px;border:1px solid var(--border,#E6DECD);background:transparent;color:inherit;font-size:12.5px;cursor:pointer">我知道了</button>';
+      document.body.appendChild(bar);
+      var ack = bar.querySelector('#cmPwdResetAck');
+      if (ack) ack.onclick = function () {
+        try { sessionStorage.setItem('cm_pwd_reset_ack', '1'); } catch (e) {}
+        bar.remove();
+      };
+    }, 800);
+  }
+
+  /* 测试沙箱导出（沿用文件顶部 __CM_DESK_TEST 约定，仅供本机验证脚本使用） */
+  try {
+    window.__CM_DESK_TEST = window.__CM_DESK_TEST || {};
+    window.__CM_DESK_TEST.dataCounts = cmDataCounts;
+    window.__CM_DESK_TEST.auditList = cmAuditList;
+    window.__CM_DESK_TEST.resetPwd = cmResetPwdNow;
+    window.__CM_DESK_TEST.resetPhrase = RESET_PHRASE;
+    window.__CM_DESK_TEST.forgot = cmForgotWizard;
+    window.__CM_DESK_TEST.resetKeys = { login: K_LOGIN, admin: K_ADMIN, nopwd: LS_NOPWD, off: K_PWD_OFF, audit: K_AUDIT, at: K_RESET_AT };
+  } catch (e) {}
 
   /* ---------- 7. 关于卡桌面版化（检查更新第一栏 + 介绍重写） ---------- */
   function enhanceAbout() {
@@ -3953,6 +4255,8 @@
     });
     enhanceAbout();
     buildSecurityCard();
+    cmWatchLoginHelp();                          // v1.7.13：登录页「忘记密码 → 本机重置」入口
+    cmPwdResetBanner();                          // v1.7.13：重置后 7 天提示条
     if (!lsGet(LS_ONBOARD)) {
       stepWelcome();               // 首启：向导盖在最上层（含登录页之上）
     } else {
