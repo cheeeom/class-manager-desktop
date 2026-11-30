@@ -98,8 +98,12 @@
       var hs = document.querySelectorAll('.settings-section h3');
       for (var i = 0; i < hs.length; i++) {
         var txt = hs[i].textContent;
+        // ⚠ 网页版那张卡的 h3 是「🔒 登录密码」，「修改登录密码」只是按钮文案、还会随状态变成
+        //   「开启登录密码」/「关闭登录密码」⇒ 早期按按钮文案判定的写法永远不命中，双卡一直并存。
+        //   正确判据：h3 含「登录密码」且不含「安全」（安全卡的标题是「🔐 安全（桌面版）」，二者不冲突）。
+        var isLoginPwdCard = txt.indexOf('登录密码') >= 0 && txt.indexOf('安全') < 0;
         if (txt.indexOf('云同步') >= 0 ||
-            txt.indexOf('修改登录密码') >= 0 ||      // 桌面版：改密统一走「🔐 安全（桌面版）」卡
+            isLoginPwdCard ||                        // 桌面版：改密统一走「🔐 安全（桌面版）」卡
             txt.indexOf('跨电脑使用指南') >= 0) {    // 桌面版：数据在本机，无"新设备登录"场景
           var sec = hs[i].closest('.settings-section');
           if (sec) sec.style.display = 'none';
