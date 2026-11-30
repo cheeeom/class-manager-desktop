@@ -366,3 +366,18 @@
 - [x] **打包**：`node build.js`（全部补丁命中）→ `_v_desktop_test.js` 28/28 → 旧 `D:\_cm_build\win-unpacked` 整体改名挪走（沙箱 safe-delete 坑）→ `_npmrc_proxy_toggle.py off` → `_build_retry.js` **BUILD-OK attempt 1** → `on` 恢复；产物 `D:\_cm_build\class-manager-desktop-Setup-1.7.10.exe` 83,855,942 B
 - [x] **冒烟**：`npm run smoke` PASS——version=1.7.10、引导向导可交互、按压反馈 ok、consoleErrors=[]、更新链探针读 GitHub 官方 latest.yml（head=1.7.9 属预期：新 Release 未发）
 - [ ] **推送 / 发 Release**：等老板明说「推送」再走 gh release（三资产 + 落地页兜底已是 1.7.10）
+
+## v1.7.12（2026-11-30）跟版网页版 v3.9.27 → v3.10.0（跨 12 提交）
+
+> v1.7.11 那次出包未记 PROGRESS（只出了 Setup-1.7.11.exe + RELEASE_NOTES，未发 Release），基线停在 v3.9.27；本版把 v3.9.28 以来的全部改动一次补齐。
+
+- **基线**：`baseWeb v3.9.27 → v3.10.0`。跨的 12 个提交：学生端领码站 / 学生端 PWA `start_url` 修复 / v3.9.33 冷启动画面（桌面版按 UA 跳过）+ 登录不闪屏 / 学生端扫码查询 / 学分页学期总加分·总扣分两卡 / 学生端流水近 50 条 / v3.9.34 学分流水折叠 50 条 / v3.9.35 手机窄屏专项 / v3.9.36 成绩就地订正 / v3.9.37 数据分析窄屏布局 / v3.9.38 座次表叠压 / v3.10.0 加减分选人交互。
+- **版本连级**：`app/package.json` 1.7.11 → 1.7.12；`package-lock.json` 根版本两处（顶层 + `packages[""]`）；落地页静态兜底 `V1.7.11 → V1.7.12`。三处一致性由 `_v_desktop_test.js` 断言（28/0）。
+- 🔴 **桌面版不吃 v3.9.37 的窄屏适配，是有依据的**：`main.js` 的 `minWidth:1024` 是 DIP（= CSS px），窗口永远到不了 640 ⇒ `cmGxNarrow()` 恒 false。桌面版 `src/wizard.css` 本就有 `@media(max-width:1100px)` 把 KPI 收成 3/2 列。**故不移植** cmGxNarrow/cmGxAdapt、雷达 42%、趋势图轴名隐藏、名次流动 right:106 —— 搬过来全是死代码，只会让两份代码以后更难对照。
+- ✅ **但 v3.9.37 里有两个「宽屏也错」的真 bug 必须跟**，桌面版 `src/app.patch.js` 同源存在：
+  1. **各科均分** `xAxis: cmGxAxisY({ max: 100 })` 写死 ⇒ 满分 150 的卷子均分 110 撑出轴外、条尾数值标签被卡片右缘切掉。改成按数据留 16% 余量（不低于 100）+ `grid.right: 42`。
+  2. **本周进退步榜** 只在 data item 里写了 `label` 却没开 `show` ⇒ ECharts 默认不渲染，条形旁边一直空白、看不出加了几分。补 `show:true`；负值位置 `left` → `insideLeft` 并改白字（`position:'left'` 会顶到左轴姓名上）。
+- **删掉一处冗余实现**：v3.9.34 把「学分流水折叠 50 条」做进了网页版主应用，桌面版 `app.patch.js` 里当初那份 `cmWrapCreditTimeline` 运行时接管就变成了**重复实现**——它会整个覆盖 `renderCreditsTimeline`，以后网页版再改折叠上限会被它静默盖回旧的 50/100。已整段删除（含 `_cmTlExpand` / `cmCreditTlToggle` / 挂载调用行），改由网页版原生实现生效；dist 复核 `cmCreditTlToggle` 6 处（来自主应用）、`cmWrapCreditTimeline` 0 处。
+- **打包**：`node build.js` 13 条补丁全命中（基线 v3.10.0、cmgx 与 apple-touch-icon 引用归一化到 `?v=3.10.0`）→ 三套契约 28/0、62/0、52/0 → `npm run smoke` PASS（version=1.7.12、consoleErrors=[]）→ 产物 **83,877,041 B** sha256 `31594fe5…`，`ClassManager-Setup.exe` 稳定直链同字节，`latest.yml` 指向 1.7.12。
+- 🔴 **沙箱打包坑复现**：`D:\_cm_build\win-unpacked` 里 66 个 locales 文件撞 safe-delete 阈值 50 ⇒ `SAFE_DELETE_BULK_CONFIRM_REQUIRED`。**解决仍是整体改名挪走**（`win-unpacked.bak-v1712*-20261130`），别删文件。本轮连续三次出包各挪一次。
+

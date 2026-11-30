@@ -2365,8 +2365,11 @@
     }).sort(function (a, b) { return a.avg - b.avg; });
     cmGxChart('cmGxSubj', {
       tooltip: cmGxTT(),
-      grid: cmGxGrid({ left: 30, top: 38, bottom: 16 }),
-      xAxis: cmGxAxisY({ max: 100 }),
+      /* v1.7.12 跟版网页版 v3.9.37：原来写死 max:100 —— 满分 150 的卷子均分 110 会把柱子撑出轴外，
+         条尾数值标签跟着被卡片右边缘切掉（实测「语文 110」只剩半个「11」）。
+         改为按数据留 16% 余量、且不低于 100；右侧补 42px 给条尾标签。 */
+      grid: cmGxGrid({ left: 30, top: 38, bottom: 16, right: 42 }),
+      xAxis: cmGxAxisY({ max: function (v) { return Math.max(100, Math.ceil(((v && v.max) || 0) * 1.16)); } }),
       yAxis: cmGxAxisX({ data: subj.map(function (x) { return x.s; }), axisLine: { show: false } }),
       series: [{ type: 'bar', barWidth: 13, data: subj.map(function (x) { return +x.avg.toFixed(1); }),
         itemStyle: { borderRadius: [0, 7, 7, 0], color: cmGxVGrad(cmGxShade(pri, 0.12), cmGxShade(pri, -0.28), true) },
@@ -2725,8 +2728,11 @@
         xAxis: cmGxAxisY({ show: false }),
         yAxis: cmGxAxisX({ type: 'category', data: pick.map(function (c) { return c.name; }), axisLine: { show: false } }),
         series: [{ type: 'bar', barWidth: 12,
+          /* v1.7.12 跟版网页版 v3.9.37：原来只在 data item 里写了 label 而没开 show，ECharts 默认不显示
+             ⇒ 条形旁边一直是空的、看不出加了几分。补 show:true；负值改 insideLeft 白字
+             （position:'left' 会顶到左轴姓名上、溢出绘图区）。 */
           data: pick.map(function (c) { return { value: c.net,
-            label: { position: c.net >= 0 ? 'right' : 'left', formatter: function (p) { return (p.value > 0 ? '+' : '') + p.value; }, color: c.net >= 0 ? success : danger, fontSize: 11, fontWeight: 600 },
+            label: { show: true, position: c.net >= 0 ? 'right' : 'insideLeft', formatter: function (p) { return (p.value > 0 ? '+' : '') + p.value; }, color: c.net >= 0 ? success : '#FFF6E8', fontSize: 11, fontWeight: 600 },
             itemStyle: { borderRadius: 6, color: c.net >= 0 ? cmGxVGrad(cmGxShade(success, 0.2), success, true) : cmGxVGrad(danger, cmGxShade(danger, -0.3), true) } }; }),
           animationDuration: 900, animationDelay: function (i) { return i * 60; } }]
       });
