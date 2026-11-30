@@ -410,7 +410,7 @@ a{color:inherit;text-decoration:none}
         <span class="dl-stat"><span class="pulse" aria-hidden="true"></span><b class="dl-num">1,2xx</b><i>位班主任在用</i></span>
       </div>
       <div class="cta-sub"><button class="btn btn-ghost" type="button" onclick="openDonate()">☕ 请作者喝杯奶茶</button></div>
-      <p class="meta">Windows 10 / 11　·　约 83 MB　·　免费下载，无广告、无订阅</p>
+      <p class="meta">Windows 10 / 11　·　约 80 MB　·　免费下载，无广告、无订阅</p>
     </div>
 
     <div class="visual" role="img" aria-label="班主任工作台桌面版：纸墨远山壁纸与朱砂 C 标">
@@ -577,7 +577,7 @@ a{color:inherit;text-decoration:none}
         <svg class="seal-mini" viewBox="0 0 64 64" aria-hidden="true">
           <rect x="2" y="2" width="60" height="60" fill="none" stroke="#A6402E" stroke-width="2.5"/>
           <text x="32" y="27" text-anchor="middle" font-size="15" fill="#A6402E" font-family="STZhongsong,SimSun,serif" font-weight="700">早鸟</text>
-          <text x="32" y="48" text-anchor="middle" font-size="12.5" fill="#A6402E" font-family="STZhongsong,SimSun,serif">№042</text>
+          <text x="32" y="48" text-anchor="middle" font-size="12.5" fill="#A6402E" font-family="STZhongsong,SimSun,serif" id="proSealNo">№004</text>
         </svg>
         <div class="eyebrow"><i class="ln"></i><span>完整版 · 一次买断</span></div>
         <div class="early">早鸟限量 100 份 · 仅剩 <b id="proEarlyLeft">100</b> 份</div>
@@ -590,14 +590,14 @@ a{color:inherit;text-decoration:none}
           <li>买断后不再弹出赞赏提醒，终身激活 · 换机可重签</li>
         </ul>
         <a class="btn btn-primary pro-buy" href="https://afdian.com/item/e4cf1936c3d611f19ca752540025c377" target="_blank" rel="noopener">购买 Pro（微信 / 支付宝）</a>
-        <p class="p-note">永久使用权 + 一年功能更新 · 离线激活，不联网不上传 · 换机每年 3 次免费重签</p>
+        <p class="p-note">永久使用权 + 功能更新 · 离线激活，不联网不上传 · 换机每年 3 次免费重签</p>
       </div>
     </div>
 
     <div class="pro-steps">
       <span><b class="n"><i>壹</i></b>在 App 的 Pro 功能处点「购买激活」，复制<b>申请码</b></span>
       <span><b class="n"><i>贰</i></b>爱发电下单（微信 / 支付宝），把申请码填进<b>留言</b></span>
-      <span><b class="n"><i>叁</i></b>收到<b>激活码</b>贴进 App，即刻解锁全部 Pro</span>
+      <span><b class="n"><i>叁</i></b>激活码<b>一分钟内</b>自动私信送达，贴进 App 即刻解锁</span>
     </div>
   </div>
 </section>
@@ -610,7 +610,7 @@ a{color:inherit;text-decoration:none}
     </div>
     <details>
       <summary>忘记登录密码怎么办？</summary>
-      <p class="a">桌面版的密码只锁本机，当前版本不提供找回——卸载重装即清空重来。建议养成定期「导出数据」备份的习惯。</p>
+      <p class="a">登录页点<b>「忘记密码」</b>，走三步找回：先强制导出一份数据备份 → 抄写一句解除短语 → 等 60 秒冷静期走完。<b>只清密码，班级数据一条不动。</b>早期版本没有这个向导，如果手上是旧版，先升级到 <b>V1.7.13</b> 或更高，别卸载重装——那样数据会一起没。</p>
     </details>
     <details>
       <summary>换电脑时数据怎么迁移？</summary>
@@ -622,7 +622,7 @@ a{color:inherit;text-decoration:none}
     </details>
     <details>
       <summary>Pro 怎么购买和激活？支持微信 / 支付宝吗？</summary>
-      <p class="a">支持，爱发电下单原生支持<b>微信和支付宝</b>。流程三步：在 App 的 Pro 功能处点「购买激活」复制申请码 → 爱发电下单并把申请码填进留言 → 收到激活码贴进 App 即刻解锁。激活全程离线验签，不联网、不上传任何数据。</p>
+      <p class="a">支持，爱发电下单原生支持<b>微信和支付宝</b>。流程三步：在 App 的 Pro 功能处点「购买激活」复制申请码 → 爱发电下单并把申请码填进留言 → <b>一分钟内</b>激活码自动私信送达，贴进 App 即刻解锁。私信要是没刷出来，回 App 点「我已付款 · 自动获取激活码」可以自助取。全程离线验签，不联网、不上传任何数据。</p>
     </details>
     <details>
       <summary>换了电脑，Pro 授权怎么办？</summary>
@@ -692,11 +692,15 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
 })();
 </script>
 <script>
-/* Pro 早鸟名额：老板每批发货后把 SOLD 改成已售数即可（总限量 100） */
+/* Pro 早鸟名额：老板每批发货后把 SOLD 改成已售数即可（总限量 100）
+   印章编号与「仅剩 N 份」同源派生，避免出现「剩 97 份」却印「№042」的自相矛盾 */
 (function(){
-  var PRO_EARLY_SOLD = 0, PRO_EARLY_TOTAL = 100;
-  var el = document.getElementById('proEarlyLeft');
-  if (el) el.textContent = Math.max(0, PRO_EARLY_TOTAL - PRO_EARLY_SOLD);
+  var PRO_EARLY_SOLD = 3, PRO_EARLY_TOTAL = 100;
+  var pad3 = function(n){ return n < 10 ? '00' + n : (n < 100 ? '0' + n : '' + n); };
+  var left = document.getElementById('proEarlyLeft');
+  if (left) left.textContent = Math.max(0, PRO_EARLY_TOTAL - PRO_EARLY_SOLD);
+  var no = document.getElementById('proSealNo');
+  if (no) no.textContent = '№' + pad3(Math.min(PRO_EARLY_SOLD + 1, PRO_EARLY_TOTAL));
 })();
 </script>
 <script>
