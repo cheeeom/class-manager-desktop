@@ -2234,8 +2234,45 @@
     return cmRptPdfShell('学期班级报告', h);
   }
   /* 报告面板 */
-  var CM_RPT_LS_CMT = 'cmReportCmt';
-  function cmReportComments() { try { return JSON.parse(lsGet(CM_RPT_LS_CMT) || '{}'); } catch (e) { return {}; } }
+  /* 老师寄语与「评语助手」共用 state.comments[学生id]，不是两套数据。
+     旧实现读的是 localStorage 里的 cmReportCmt 台账，跟评语助手毫无关系 ⇒ 打开永远空白；
+     生成时又写 {t,at} 整条覆盖，等于把评语助手的内容冲掉。
+     这里改成同源读写，字段口径与网页版一侧一致（text / semester / updatedAt）。 */
+  function cmRptState() {
+    try { if (typeof state !== 'undefined' && state) return state; } catch (e) {}
+    return window.state || null;
+  }
+  function cmReportComments() { var st = cmRptState(); return (st && st.comments) ? st.comments : {}; }
+  function cmReportCmtRec(id) {
+    if (id === null || id === undefined) return null;
+    var m = cmReportComments();
+    return m[id] || m[String(id)] || null;
+  }
+  function cmReportCmtGet(id) {
+    var c = cmReportCmtRec(id);
+    if (!c) return '';
+    return String(c.text || c.t || '');
+  }
+  function cmReportCmtSet(id, txt) {
+    if (id === null || id === undefined) return;
+    var st = cmRptState();
+    if (!st) return;
+    st.comments = st.comments || {};
+    var prev = st.comments[id] || {};
+    var t = String(txt == null ? '' : txt).trim();
+    if (!t) { delete st.comments[id]; }
+    else {
+      st.comments[id] = {
+        text: t,
+        semester: (st.semester || {}).name || prev.semester || '',
+        updatedAt: Date.now()
+      };
+    }
+    try {
+      var save = (typeof saveData === 'function') ? saveData : (typeof window.saveData === 'function' ? window.saveData : null);
+      if (typeof save === 'function') save();
+    } catch (e) {}
+  }
   function cmReportOpen() {
     if (!cmProActive()) { cmProModal('学期报告引擎'); return; }
     if (document.getElementById('cmDeskReport')) return;
@@ -2249,7 +2286,8 @@
       '<h3>🎓 学期报告引擎 <span class="cmDesk-pro-badge">PRO</span></h3>' +
       '<div class="cmDesk-rp-tabs"><button class="cmDesk-rp-tab active" id="cmRptTabStu">个人报告</button><button class="cmDesk-rp-tab" id="cmRptTabCls">班级报告</button></div>' +
       '<div class="cmDesk-rp-row" id="cmRptStuRow"><label>选择学生</label><select id="cmRptStu">' + opts + '</select>' +
-      '<textarea id="cmRptCmt" rows="2" placeholder="老师寄语（可选，随报告导出，自动保存）"></textarea></div>' +
+      '<textarea id="cmRptCmt" rows="3" placeholder="老师寄语 —— 与「评语助手」是同一份内容，两边随便哪边写都算数，改完自动保存"></textarea>' +
+      '<div class="cmDesk-rp-cmthint" id="cmRptCmtHint"></div></div>' +
       '<div class="cmDesk-rp-actions"><button class="btn btn-primary" id="cmRptGen">生成报告</button>' +
       '<button class="btn btn-outline" id="cmRptPng" disabled>导出长图 PNG</button>' +
       '<button class="btn btn-outline" id="cmRptPdf" disabled>导出 PDF</button></div>' +
@@ -2271,11 +2309,40 @@
     tabS.onclick = function () { setTab('stu'); };
     tabC.onclick = function () { setTab('cls'); };
     var sel = m.querySelector('#cmRptStu'), cmtBox = m.querySelector('#cmRptCmt');
-    var cmts = cmReportComments();
-    sel.onchange = function () {
-      var c = cmts[sel.value]; cmtBox.value = c ? c.t : '';
+    var hint = m.querySelector('#cmRptCmtHint');
+    var cmtSaveT = null;
+    /* 正在编辑的是哪个学生 —— 必须单独记：change 事件触发时 sel.value 已经是新学生了，
+       用它做 flush 会把上一位的评语写到新学生头上。 */
+    var cmtCurId = null;
+    function cmtHint(n) {
+      if (!hint) return;
+      if (!n) { hint.textContent = '该生在评语助手里还没写评语 —— 在这里写也一样，会同步过去'; hint.style.color = '#C05621'; }
+      else if (n < 30) { hint.textContent = '已写 ' + n + ' 字（评语助手里不足 30 字会标黄提醒）'; hint.style.color = '#C05621'; }
+      else { hint.textContent = '✓ 已写 ' + n + ' 字，与评语助手同步'; hint.style.color = ''; }
+    }
+    function cmtLoad() {
+      cmtCurId = sel.value;
+      var v = cmReportCmtGet(cmtCurId);
+      cmtBox.value = v;
+      cmtHint(v.replace(/\s/g, '').length);
+    }
+    function cmtFlush() {
+      if (cmtSaveT) { clearTimeout(cmtSaveT); cmtSaveT = null; }
+      if (cmtCurId === null) return;
+      var cur = cmtBox.value.trim();
+      if (cur !== cmReportCmtGet(cmtCurId).trim()) cmReportCmtSet(cmtCurId, cur);
+    }
+    cmtBox.oninput = function () {
+      cmtHint(cmtBox.value.replace(/\s/g, '').length);
+      if (cmtSaveT) clearTimeout(cmtSaveT);
+      var id = cmtCurId;
+      cmtSaveT = setTimeout(function () {
+        cmtSaveT = null;
+        cmReportCmtSet(id, cmtBox.value);
+      }, 600);
     };
-    if (stus.length && cmts[stus[0].id]) cmtBox.value = cmts[stus[0].id].t;
+    sel.onchange = function () { cmtFlush(); cmtLoad(); };
+    if (stus.length) cmtLoad();
     var msg = m.querySelector('#cmRptMsg'), prev = m.querySelector('#cmRptPrev'),
         btnPng = m.querySelector('#cmRptPng'), btnPdf = m.querySelector('#cmRptPdf');
     m.querySelector('#cmRptGen').onclick = function () {
@@ -2284,10 +2351,10 @@
         var canvas;
         if (mode === 'stu') {
           var stu = null;
-          cmReportLiveStudents().forEach(function (s) { if (s.id === Number(sel.value)) stu = s; });
+          /* select 的 value 永远是字符串，学生 id 可能是数字 —— 一律按字符串比 */
+          cmReportLiveStudents().forEach(function (s) { if (String(s.id) === String(sel.value)) stu = s; });
           if (!stu) { msg.textContent = '请选择学生。'; return; }
-          cmts[stu.id] = { t: cmtBox.value.trim(), at: Date.now() };
-          lsSet(CM_RPT_LS_CMT, JSON.stringify(cmts));
+          cmReportCmtSet(stu.id, cmtBox.value.trim());
           var d = cmReportStuData(stu);
           canvas = cmReportStuCanvas(d, cmtBox.value.trim());
           lastName = '学期个人报告-' + stu.name;
@@ -2313,7 +2380,7 @@
       var html;
       if (mode === 'stu') {
         var stu2 = null;
-        cmReportLiveStudents().forEach(function (s) { if (s.id === Number(sel.value)) stu2 = s; });
+        cmReportLiveStudents().forEach(function (s) { if (String(s.id) === String(sel.value)) stu2 = s; });
         html = cmReportStuPdf(cmReportStuData(stu2), cmtBox.value.trim());
       } else {
         html = cmReportClassPdf(cmReportClassData());
