@@ -14,6 +14,8 @@ app.setName('班主任工作台');
    检查前并发探测候选源（镜像直连可达优先，官方兜底），选首个返回合法 latest.yml 的。
    注意：newUrlFromBase 用 new URL(path, base) 相对解析，base 必须以 / 结尾。 */
 const FEEDS = [
+  // 国内 COS 直链：实测直连 12MB/s 级，远快于镜像；不稳定时自动降级到下面几条
+  { name: '腾讯云 COS',    url: 'https://6261-banjiguanlizhushou-d8crnfc3ab97e-1466839507.cos.ap-shanghai.myqcloud.com/dl/' },
   { name: 'gh-proxy 镜像', url: 'https://gh-proxy.com/https://github.com/cheeeom/class-manager-desktop/releases/latest/download/' },
   { name: 'ghfast 镜像',   url: 'https://ghfast.top/https://github.com/cheeeom/class-manager-desktop/releases/latest/download/' },
   { name: 'GitHub 官方',   url: 'https://github.com/cheeeom/class-manager-desktop/releases/latest/download/' }

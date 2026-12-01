@@ -542,7 +542,7 @@ a{color:inherit;text-decoration:none}
       <h2>所有数据，<br>只留在这台电脑上。</h2>
       <p class="sub">不需要注册账号，不连接任何服务器。学生信息不出你的机器；升级、重装应用，数据都还在原处。</p>
       <div class="cta">
-        <a class="btn btn-primary" data-cm-dl href="https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe">下载 Windows 版</a>
+        <a class="btn btn-primary" data-cm-dl href="https://6261-banjiguanlizhushou-d8crnfc3ab97e-1466839507.cos.ap-shanghai.myqcloud.com/dl/ClassManager-Setup.exe">下载 Windows 版</a>
         <span class="dl-stat"><span class="pulse" aria-hidden="true"></span><b class="dl-num">1,2xx</b><i>位班主任在用</i></span>
       </div>
       <p class="dl-alt"><button type="button" class="lnk" data-cm-lines>网络慢或下不动？换个下载线路</button></p>
@@ -619,7 +619,7 @@ a{color:inherit;text-decoration:none}
           <li><b>数据是你：</b>本机存储、备份导入导出，永不上传</li>
           <li>无广告 · 无订阅 · 已发布功能一个都不减</li>
         </ul>
-        <a class="btn btn-ghost" data-cm-dl href="https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe" download>下载免费版</a>
+        <a class="btn btn-ghost" data-cm-dl href="https://6261-banjiguanlizhushou-d8crnfc3ab97e-1466839507.cos.ap-shanghai.myqcloud.com/dl/ClassManager-Setup.exe" download>下载免费版</a>
         <p class="p-note">下载即用 · 数据是你的，也是 Pro 的地基</p>
         <p class="dl-alt"><button type="button" class="lnk" data-cm-lines>网络慢或下不动？换个下载线路</button></p>
       </div>
@@ -818,10 +818,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
 
 <script>
 /* 下载线路择优（v1.8.0）
-   背景：github.com 在国内会被直接掐断（本机实测 20s 连不上），单挂裸直链等于劝退。
+   背景：github.com 在国内是 DNS 抽奖——同一域名会解析到 185.199.x（能下但 0.5MB/s）
+   和 20.6.7.17（污染节点，302 后 0 字节卡死），用户点一下有相当概率停在那儿不动。
    策略与桌面版 app/main.js 的 FEEDS 对齐——页面空闲时并发探测 latest.yml（几百字节，
    不碰安装包本体），点击时直接走已测好的线路；探测全失败也照常下载，按固定顺序兜底，
-   绝不把入口堵死。static href 仍是 GitHub 直链，JS 挂了也能下（只是慢）。 */
+   绝不把入口堵死。static href 指国内 COS 直链（实测 12MB/s），JS 挂了也不慢。 */
 (function () {
   var FILE  = 'ClassManager-Setup.exe';
   var GH    = 'https://github.com/cheeeom/class-manager-desktop/releases/latest/download/';
@@ -830,10 +831,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
 
   /* 加线路：往这里追加一条 {id,name,base} 即可（base 必须以 / 结尾），别处不用改。
      数组顺序 = 优先级；探测只负责筛掉不可达的，不按延迟重排。
-     实测（2026-12-01 直连国内）：镜像甲 ~0.5MB/s，镜像乙 ~0.3MB/s，官方直连多为不可达。
-     有国内对象存储后，在这里插到第一位即可（文件名保持 ClassManager-Setup.exe）：
-     { id:'cos', name:'国内直链', base:'https://xxx.cos.ap-chengdu.myqcloud.com/' }, */
+     实测（2026-12-01 强制直连国内）：国内节点(腾讯云 COS) ~12MB/s，
+     镜像甲 ~0.5MB/s，镜像乙 ~0.3MB/s，官方直连多为不可达或卡死。
+     发布新版后需同步跑 scripts/_cm_cos_upload.js 把安装包推到这里。 */
   var LINES = [
+    { id: 'c', name: '国内节点', base: 'https://6261-banjiguanlizhushou-d8crnfc3ab97e-1466839507.cos.ap-shanghai.myqcloud.com/dl/' },
     { id: 'a', name: '镜像甲', base: 'https://gh-proxy.com/https://github.com/cheeeom/class-manager-desktop/releases/latest/download/' },
     { id: 'b', name: '镜像乙', base: 'https://ghfast.top/https://github.com/cheeeom/class-manager-desktop/releases/latest/download/' },
     { id: 'g', name: '官方直连', base: GH }
@@ -843,6 +845,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
   var list = document.getElementById('cmLbList');
   var stateEl = document.getElementById('cmLbState');
   var best = LINES[0];
+  var started = false;   // 用户已点过下载 ⇒ 重绘时别把状态文案盖回默认值
 
   function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
   function fmt(n) { return n < 1000 ? n + 'ms' : (n / 1000).toFixed(1) + 's'; }
@@ -904,10 +907,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
       b.addEventListener('click', function () { dl(ln); });
       list.appendChild(b);
     });
-    if (stateEl) stateEl.textContent = '点一条线路开始下载';
+    if (stateEl && !started) stateEl.textContent = '点一条线路开始下载';
   }
 
   function dl(ln) {
+    started = true;
     try { localStorage.setItem(STORE, ln.id); } catch (e) {}
     if (stateEl) stateEl.textContent = '正在从「' + ln.name + '」下载…没反应就点别的线路';
     var a = document.createElement('a');
@@ -949,7 +953,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
   function boot() {
     Promise.all(LINES.map(probe)).then(function () {
       pick();
-      if (!bar || bar.hidden) render();
+      // 必须无条件重绘：用户若在探测完成前就打开了面板，跳过重绘会让不可达的线路
+      // 永远停在「测速中」、推荐标记也停在旧值（曾复现）
+      render();
     });
   }
   if (window.requestIdleCallback) requestIdleCallback(boot, { timeout: 2500 });
