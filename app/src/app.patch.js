@@ -286,7 +286,7 @@
     wizState.loginP1 = ''; wizState.loginP2 = ''; wizState.loginSkip = false;
     var w = wizardShell('第 2 步 · 共 6 步',
       '<h2 style="font-family:var(--font-display)">设置登录密码</h2>' +
-      '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px">6 位数字，每次打开应用时输入。<br>⚠️ 桌面版密码<b>无法找回</b>，请务必记住；也可以跳过（零密码模式，打开即用）。</div>' +
+      '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px">6 位数字，每次打开应用时输入。<br>忘了不要紧：登录页点「忘记密码 → 本机重置」即可，数据一条不动。<br>也可以跳过（默认零密码，打开即用；想加密码随时到设置里开）。</div>' +
       '<div style="text-align:center"><div id="cmDeskDotsWrap"></div></div>' +
       '<div id="cmDeskPad"></div>' +
       '<div id="cmDeskMsg" style="height:20px;font-size:12px;color:var(--danger);text-align:center"></div>',
@@ -308,7 +308,7 @@
       redraw();
     }));
     w.foot.querySelector('#cmWizSkipPwd').onclick = function () {
-      wizState.loginSkip = true; lsSet(LS_NOPWD, '1'); lsDel(K_LOGIN); stepAdminPwd();
+      wizState.loginSkip = true; lsSet(LS_NOPWD, '1'); lsSet(K_PWD_OFF, '1'); lsDel(K_LOGIN); stepAdminPwd();
     };
     w.foot.querySelector('#cmWizBack').onclick = function () { stepWelcome(); };
     w.foot.querySelector('#cmWizNext').onclick = function () {
@@ -335,7 +335,7 @@
       w2.foot.querySelector('#cmWizBack2').onclick = function () { w2.mask.remove(); stepLoginPwd(); };
       w2.foot.querySelector('#cmWizOk').onclick = function () {
         if (wizState.loginP2 !== wizState.loginP1) { msg2.textContent = '两次输入不一致，请重试'; wizState.loginP2 = ''; redraw2(); return; }
-        if (window.hashPwd) { lsSet(K_LOGIN, window.hashPwd(wizState.loginP1)); lsDel(LS_NOPWD); w2.mask.remove(); stepAdminPwd(); }
+        if (window.hashPwd) { lsSet(K_LOGIN, window.hashPwd(wizState.loginP1)); lsDel(LS_NOPWD); lsDel(K_PWD_OFF); w2.mask.remove(); stepAdminPwd(); }
         else { msg2.textContent = '系统函数未就绪，请重试'; }
       };
       w.mask.remove();
@@ -759,7 +759,9 @@
   function patchLogin() {
     var overlay = document.getElementById('loginOverlay');
     if (!overlay) return;
-    if (!userLoginPwdSet() && lsGet(LS_NOPWD) === '1') {
+    /* 桌面端无默认密码 —— 只要没设过登录密码就走免密面板，
+       不再依赖 cm_nopwd 标记（标记可能丢失，「跳过全部」路径也从不写它）。 */
+    if (!userLoginPwdSet()) {
       overlay.innerHTML =
         '<div class="cmDesk-login-card">' +
         '<div class="cmDesk-logo">班</div>' +
@@ -865,7 +867,7 @@
       }
     }
     function doSetLogin(a) {
-      lsSet(K_LOGIN, window.hashPwd(a)); lsDel(LS_NOPWD); refreshState();
+      lsSet(K_LOGIN, window.hashPwd(a)); lsDel(LS_NOPWD); lsDel(K_PWD_OFF); refreshState();
       if (window.showToast) window.showToast('登录密码已更新，下次打开生效', 'success');
     }
     function doOffLogin() {
@@ -912,6 +914,17 @@
   var K_RESET_AT = 'cm_pwd_reset_at';
   var RESET_PHRASE = '解除本机密码';
   var RESET_WAIT = 60;
+
+  /* 全新安装默认免密（老板 2026-12-01 拍板：桌面端不该有默认密码）。
+     index.html 内核的 getLoginPwdHash() 在没设密码时回落到 DEFAULT_LOGIN_HASH(202602)，
+     无法改 index.html（会触发网页版跟版），所以在补丁层把两个免密标记补齐：
+     LS_NOPWD 管桌面版面板，K_PWD_OFF 管网页版首帧 cm-nolock，缺一不可。
+     判定「从未设过登录密码」= K_LOGIN 键不存在；用户主动设过密码则完全不碰。 */
+  function cmEnsureFreshInstallNoPwd() {
+    if (userLoginPwdSet()) return;                 // 设过密码的用户：尊重，不动
+    if (lsGet(LS_NOPWD) !== '1') lsSet(LS_NOPWD, '1');
+    if (lsGet(K_PWD_OFF) !== '1') lsSet(K_PWD_OFF, '1');
+  }
 
   function cmDataCounts() {
     var o = { students: -1, records: -1 };
@@ -1185,6 +1198,7 @@
     window.__CM_DESK_TEST.resetPwd = cmResetPwdNow;
     window.__CM_DESK_TEST.resetPhrase = RESET_PHRASE;
     window.__CM_DESK_TEST.forgot = cmForgotWizard;
+    window.__CM_DESK_TEST.ensureFreshNoPwd = cmEnsureFreshInstallNoPwd;
     window.__CM_DESK_TEST.resetKeys = { login: K_LOGIN, admin: K_ADMIN, nopwd: LS_NOPWD, off: K_PWD_OFF, audit: K_AUDIT, at: K_RESET_AT };
   } catch (e) {}
 
@@ -4202,6 +4216,7 @@
 
   /* ---------- 启动 ---------- */
   function boot() {
+    cmEnsureFreshInstallNoPwd();                 // 全新安装免密，先补两个标记再走后续登录判定
     if (!gxMotionOn()) document.documentElement.classList.add('gx-motion-off');   // v1.5.0 动效降级开关（减少动态偏好 / cm_motion_off）
     // 上次会话示例体验未走完（中途关应用）→ 幂等清扫，绝不把示例数据留给正式使用
     if (lsGet(CM_TOUR_FLAG) === '1') cmSampleCleanup(true);
