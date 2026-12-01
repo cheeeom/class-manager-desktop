@@ -1,0 +1,120 @@
+/* 线上实测探针：直接加载 GitHub Pages 真实地址，验证 v3.10.2 在浏览器里真的能跑
+ * 与桌面版探针的区别：这里不走 preload、不伪造 Pro —— 网页版本就没有 Pro 闸，
+ * 要验的就是「从公网拿下来的那份代码」本身。
+ */
+const { app, BrowserWindow } = require('electron');
+const path = require('path');
+const os = require('os');
+const fs = require('fs');
+
+const URL_LIVE = process.env.PROBE_URL || 'https://cheeeom.github.io/class-manager/';
+const OUT = path.join(__dirname, 'out');
+if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
+
+app.setPath('userData', path.join(os.tmpdir(), 'cm_live_' + Date.now()));
+app.disableHardwareAcceleration();
+
+const R = [];
+function rec(ok, name, extra) {
+  R.push({ ok, name, extra });
+  console.log('PROBE ' + (ok ? 'PASS' : 'FAIL') + ' | ' + name + (extra ? ' | ' + extra : ''));
+}
+
+app.whenReady().then(async () => {
+  const errs = [];
+  const win = new BrowserWindow({
+    width: 1340, height: 940, show: false,
+    webPreferences: { contextIsolation: false, nodeIntegration: false, sandbox: false, spellcheck: false }
+  });
+  win.showInactive();
+  win.webContents.on('console-message', (e, level, msg) => {
+    if (level >= 3) errs.push(String(msg).slice(0, 200));
+  });
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const js = (code) => win.webContents.executeJavaScript(code, true);
+  const shot = async (name) => {
+    try { win.webContents.invalidate(); } catch (e) {}
+    await new Promise((r) => setTimeout(r, 700));
+    const img = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(OUT, name), img.toPNG());
+    console.log('PROBE shot=' + name + ' bytes=' + img.toPNG().length);
+  };
+
+  try {
+    await win.loadURL(URL_LIVE);
+    await wait(1800);
+
+    // 1) 版本号：公网那份必须是 v3.10.2
+    const ver = await js('(function(){var a=document.querySelector(".login-version"),b=document.querySelector(".sidebar-footer");return [a?a.textContent.trim():"",b?b.textContent.trim():""].join("|");})()');
+    rec(ver.indexOf('v3.10.2') >= 0, '线上登录页/侧栏版本 = v3.10.2', ver);
+
+    // 2) SW 是否已接管（缓存名从 caches 里读，证明新 SW 装上了）
+    const cacheName = await js('caches.keys().then(function(k){return k.join(",");})');
+    rec(String(cacheName).indexOf('v3.10.2') >= 0, 'Service Worker 缓存已换新', String(cacheName).slice(0, 120));
+
+    // 3) 解锁进应用
+    await js('localStorage.setItem("cm_onboarded","1");localStorage.setItem("cm_nopwd","1");1');
+    win.webContents.reload();
+    await new Promise((r) => win.webContents.once('did-finish-load', r));
+    await wait(1200);
+    await js('(function(){sessionStorage.setItem("cm_session_ok","1");var o=document.getElementById("loginOverlay");if(o)o.classList.add("hidden");var a=document.querySelector(".app");if(a)a.style.display="";return 1;})()');
+    await wait(400);
+
+    // 4) 种数据 → 进评语助手
+    await js('(function(){state.students=[{id:1,name:"张三",sid:"01",credit:10},{id:2,name:"李四",sid:"02",credit:20},{id:3,name:"王五",sid:"03",credit:5}];state.comments={};state.commentSnippets=null;saveData();navigateTo("comments");return 1;})()');
+    await wait(800);
+
+    // 没选中学生时只渲染名单（设计如此），必须点一个人才进工作台
+    const picked = await js('(function(){var r=document.querySelector("#cmtList .cmt-row");if(!r)return "no-row";r.click();return "clicked";})()');
+    rec(picked === 'clicked', '点名单里的学生能进工作台', picked);
+    await wait(600);
+    await js('(function(){try{commentSwitchTab("write");}catch(e){}return 1;})()');
+    await wait(400);
+
+    const rows = await js('document.querySelectorAll("#cmtList .cmt-row").length');
+    rec(rows === 3, '评语助手名单渲染 3 行', 'rows=' + rows);
+
+    const editor = await js('(function(){var t=document.getElementById("commentText");if(!t)return "no-editor";var r=t.getBoundingClientRect();return "ok:"+Math.round(r.width)+"x"+Math.round(r.height);})()');
+    rec(String(editor).indexOf('ok:') === 0, '编辑框已渲染且可见', editor);
+
+    const dot = await js('(function(){var r=document.querySelector("#cmtList .cmt-row");if(!r)return "no-row";var d=r.querySelector(".cmt-dot");if(!d)return "no-dot";var cs=getComputedStyle(d);return [d.textContent.trim(),cs.borderRadius,cs.backgroundColor].join("/");})()');
+    rec(String(dot).indexOf('no-') < 0 && String(dot).split('/')[1] !== '0px', '状态点是圆形元素', dot);
+
+    // 5) 点素材，正文必须进框且标点不能丢
+    const snip = await js('(function(){var s=document.querySelector(".comment-snippet");if(!s)return "__NONE__";var t0=s.getAttribute("data-text")||"";s.click();var ta=document.getElementById("commentText");return [t0, ta?ta.value:"__NO_TA__"].join("|||");})()');
+    const parts = String(snip).split('|||');
+    const rawTxt = parts[0] || '', boxTxt = parts[1] || '';
+    rec(rawTxt !== '__NONE__', '素材库真的渲染出了条目', String(rawTxt).slice(0, 30));
+    rec(boxTxt.length > 8 && boxTxt !== '__NO_TA__', '点素材后正文进编辑框', String(boxTxt).slice(0, 40));
+    rec(/[，。、；：！？]/.test(rawTxt) && /[，。、；：！？]/.test(boxTxt), '素材中文标点没被删掉（data-text 与正文都有）', String(boxTxt).slice(0, 40));
+    await wait(1400);   // 等评语助手的 900ms 防抖保存落地，别跨到报告阶段
+    await shot('_live_1_comments.png');
+
+    // 6) 学期报告：寄语应同步评语助手
+    await js('(function(){state.comments[1]={text:"该生学习踏实，课堂上专注听讲，作业按时完成，希望能继续保持这份认真。",semester:"2026秋",updatedAt:Date.now()};saveData();return 1;})()');
+    const openOk = await js('(function(){try{var n=document.getElementById("cmNavReport");if(!n)return "NO_NAV";n.click();return "ok";}catch(e){return "ERR:"+e.message;}})()');
+    rec(openOk === 'ok', '学期报告弹窗可打开', openOk);
+    await wait(700);
+    const cmtVal = await js('(function(){var t=document.getElementById("cmRptCmt");return t?t.value:"no-box";})()');
+    rec(String(cmtVal).indexOf('学习踏实') >= 0, '报告寄语自动带出评语助手的评语', String(cmtVal).slice(0, 40));
+    await shot('_live_2_report.png');
+
+    // 7) 从报告写回，评语助手应同步
+    await js('(function(){var t=document.getElementById("cmRptCmt");t.value="报告里改过的寄语，应当立刻同步回评语助手。";t.dispatchEvent(new Event("input"));return 1;})()');
+    await wait(2600);
+    const back = await js('(function(){var c=state.comments[1];return c?String(c.text||c.t||""):"none";})()');
+    rec(String(back).indexOf('报告里改过') >= 0, '报告里改完能写回 state.comments', String(back).slice(0, 30));
+
+    // 8) 联系作者邮箱
+    const mail = await js('(function(){var a=document.querySelector("a[href^=\'mailto:\']");return a?a.getAttribute("href"):"none";})()');
+    rec(String(mail).indexOf('chee777e@qq.com') >= 0, '应用内联系邮箱 = chee777e@qq.com', String(mail));
+  } catch (e) {
+    rec(false, '探针整体异常', e.message.slice(0, 160));
+  }
+
+  console.log('PROBE console-errors: ' + (errs.length ? errs.join(' || ') : 'none'));
+  const fails = R.filter((r) => !r.ok).length;
+  console.log('PROBE verdict=' + (fails ? 'FAIL(' + fails + ')' : 'PASS') + ' total=' + R.length);
+  app.quit();
+});
