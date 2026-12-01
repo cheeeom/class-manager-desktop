@@ -181,6 +181,55 @@ a{color:inherit;text-decoration:none}
 .promises .p-sub{display:block;font-size:13px;color:var(--ink-3);margin-top:3px}
 .dl .v-stamp{right:clamp(20px,4vw,44px);bottom:26px}
 
+/* ============ 下载线路：多源择优（v1.8.0） ============ */
+.dl-alt{margin-top:11px;font-size:12.5px;line-height:1.7}
+.lnk{
+  background:none;border:0;padding:0;font:inherit;color:var(--ink-3);
+  border-bottom:1px solid rgba(140,133,119,.45);cursor:pointer;
+  transition:color .15s ease,border-color .15s ease;
+}
+.lnk:hover{color:var(--zhu);border-color:var(--zhu)}
+.dl-linebar{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;
+  width:min(432px,calc(100vw - 32px));
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 20px 52px rgba(60,40,20,.24);
+  padding:16px 18px 14px;
+  transform:translateX(-50%);
+}
+/* 进场只动 opacity / 纵向位移，且关键帧里复述 translateX(-50%)——
+   否则 transform 被覆盖，面板会从「右半边」滑进来，收尾再弹回居中。 */
+.dl-linebar:not([hidden]){animation:cmLbIn .24s ease-out}
+@keyframes cmLbIn{
+  from{opacity:0;transform:translateX(-50%) translateY(10px)}
+  to{opacity:1;transform:translateX(-50%) translateY(0)}
+}
+.dl-linebar[hidden]{display:none!important}
+.lb-head{display:flex;align-items:baseline;gap:10px;padding-right:22px}
+.lb-head b{font-family:var(--font-display);font-size:15.5px;letter-spacing:.03em}
+.lb-head span{font-size:12.5px;color:var(--ink-3)}
+.lb-list{margin-top:9px;display:flex;flex-direction:column;gap:1px}
+.lb-row{
+  display:flex;align-items:center;gap:9px;width:100%;
+  padding:9px 10px;border:0;border-radius:9px;background:none;
+  font-family:var(--font-body);font-size:14px;color:var(--ink);
+  text-align:left;cursor:pointer;transition:background-color .13s ease;
+}
+.lb-row:hover{background:var(--paper)}
+.lb-row i{width:7px;height:7px;flex:none;background:var(--ink-3);transform:rotate(45deg)}
+.lb-row.ok i{background:#3E9B4F}
+.lb-row.bad i{background:#C0563F}
+.lb-row.bad{color:var(--ink-3)}
+.lb-row .ms{margin-left:auto;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.lb-row .pick{font-size:11.5px;color:var(--zhu);border:1px solid rgba(166,58,43,.35);border-radius:5px;padding:0 5px;line-height:1.6}
+.lb-foot{margin-top:11px;padding-top:11px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.6}
+.lb-close{
+  position:absolute;top:9px;right:10px;width:26px;height:26px;border:0;border-radius:8px;
+  background:none;color:var(--ink-3);font-size:19px;line-height:1;cursor:pointer;
+}
+.lb-close:hover{background:var(--paper);color:var(--ink)}
+@media (max-width:520px){.dl-linebar{bottom:14px;padding:14px 15px 12px}}
+
 /* ============ 请喝奶茶：双渠道选择弹窗 ============ */
 .donate-modal{position:fixed;inset:0;z-index:50;background:rgba(43,35,24,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 .donate-modal[hidden]{display:none!important}
@@ -493,9 +542,10 @@ a{color:inherit;text-decoration:none}
       <h2>所有数据，<br>只留在这台电脑上。</h2>
       <p class="sub">不需要注册账号，不连接任何服务器。学生信息不出你的机器；升级、重装应用，数据都还在原处。</p>
       <div class="cta">
-        <a class="btn btn-primary" href="#pro">下载 Windows 版</a>
+        <a class="btn btn-primary" data-cm-dl href="https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe">下载 Windows 版</a>
         <span class="dl-stat"><span class="pulse" aria-hidden="true"></span><b class="dl-num">1,2xx</b><i>位班主任在用</i></span>
       </div>
+      <p class="dl-alt"><button type="button" class="lnk" data-cm-lines>网络慢或下不动？换个下载线路</button></p>
       <div class="cta-sub"><button class="btn btn-ghost" type="button" onclick="openDonate()">☕ 请作者喝杯奶茶</button></div>
       <p class="note">首次运行若被 Windows SmartScreen 拦截，点「更多信息」再选「仍要运行」即可，这是未签名安装包的正常提示。</p>
     </div>
@@ -569,8 +619,9 @@ a{color:inherit;text-decoration:none}
           <li><b>数据是你：</b>本机存储、备份导入导出，永不上传</li>
           <li>无广告 · 无订阅 · 已发布功能一个都不减</li>
         </ul>
-        <a class="btn btn-ghost" href="https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe" download>下载免费版</a>
+        <a class="btn btn-ghost" data-cm-dl href="https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe" download>下载免费版</a>
         <p class="p-note">下载即用 · 数据是你的，也是 Pro 的地基</p>
+        <p class="dl-alt"><button type="button" class="lnk" data-cm-lines>网络慢或下不动？换个下载线路</button></p>
       </div>
 
       <div class="pcard pcard-pro">
@@ -752,6 +803,157 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
         if (el) el.textContent = 'WINDOWS 桌面版 · ' + tag.toUpperCase();
       }).catch(function () {});
   } catch (e) {}
+})();
+</script>
+
+<div class="dl-linebar" id="cmLinebar" hidden aria-live="polite">
+  <div class="lb-head"><b>下载线路</b><span id="cmLbState">正在测速…</span></div>
+  <div class="lb-list" id="cmLbList"></div>
+  <div class="lb-foot">
+    <button type="button" class="lnk" id="cmLbCopy" style="text-align:left">复制链接，用迅雷 / IDM 多线程下载</button>
+    <a class="lnk" href="https://github.com/cheeeom/class-manager-desktop/releases/latest" target="_blank" rel="noopener" style="align-self:flex-start">还是不行？去发布页手动下载</a>
+  </div>
+  <button type="button" class="lb-close" id="cmLbClose" aria-label="关闭">×</button>
+</div>
+
+<script>
+/* 下载线路择优（v1.8.0）
+   背景：github.com 在国内会被直接掐断（本机实测 20s 连不上），单挂裸直链等于劝退。
+   策略与桌面版 app/main.js 的 FEEDS 对齐——页面空闲时并发探测 latest.yml（几百字节，
+   不碰安装包本体），点击时直接走已测好的线路；探测全失败也照常下载，按固定顺序兜底，
+   绝不把入口堵死。static href 仍是 GitHub 直链，JS 挂了也能下（只是慢）。 */
+(function () {
+  var FILE  = 'ClassManager-Setup.exe';
+  var GH    = 'https://github.com/cheeeom/class-manager-desktop/releases/latest/download/';
+  var PROBE = 'latest.yml';
+  var STORE = 'cm_dl_line';
+
+  /* 加线路：往这里追加一条 {id,name,base} 即可（base 必须以 / 结尾），别处不用改。
+     数组顺序 = 优先级；探测只负责筛掉不可达的，不按延迟重排。
+     实测（2026-12-01 直连国内）：镜像甲 ~0.5MB/s，镜像乙 ~0.3MB/s，官方直连多为不可达。
+     有国内对象存储后，在这里插到第一位即可（文件名保持 ClassManager-Setup.exe）：
+     { id:'cos', name:'国内直链', base:'https://xxx.cos.ap-chengdu.myqcloud.com/' }, */
+  var LINES = [
+    { id: 'a', name: '镜像甲', base: 'https://gh-proxy.com/https://github.com/cheeeom/class-manager-desktop/releases/latest/download/' },
+    { id: 'b', name: '镜像乙', base: 'https://ghfast.top/https://github.com/cheeeom/class-manager-desktop/releases/latest/download/' },
+    { id: 'g', name: '官方直连', base: GH }
+  ];
+
+  var bar = document.getElementById('cmLinebar');
+  var list = document.getElementById('cmLbList');
+  var stateEl = document.getElementById('cmLbState');
+  var best = LINES[0];
+
+  function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function fmt(n) { return n < 1000 ? n + 'ms' : (n / 1000).toFixed(1) + 's'; }
+
+  function probe(ln) {
+    return new Promise(function (resolve) {
+      var t0 = now(), done = false, ctl = null;
+      var timer = setTimeout(function () {
+        if (done) return; done = true;
+        try { ctl && ctl.abort(); } catch (e) {}
+        ln.ok = false; resolve(ln);
+      }, 4500);
+      try { ctl = new AbortController(); } catch (e) {}
+      var opt = { mode: 'no-cors', cache: 'no-store' };
+      if (ctl) opt.signal = ctl.signal;
+      fetch(ln.base + PROBE, opt).then(function () {
+        if (done) return; done = true; clearTimeout(timer);
+        ln.ok = true; ln.ms = Math.round(now() - t0); resolve(ln);
+      })['catch'](function () {
+        if (done) return; done = true; clearTimeout(timer);
+        ln.ok = false; resolve(ln);
+      });
+    });
+  }
+
+  /* 选线口径：静态顺序即优先级，探测只负责「筛掉不可达」。
+     不用延迟排名——latest.yml 才几百字节，测出来的是 TTFB 不是带宽，
+     实测吞吐镜像甲(0.7MB/s) > 镜像乙(0.4MB/s)，用延迟排会把慢的排前面。
+     与桌面版 main.js 的 pickFeed() 同口径：按声明顺序取第一个可达的。 */
+  function pick() {
+    for (var i = 0; i < LINES.length; i++) {
+      if (LINES[i].ok === true) { best = LINES[i]; return; }
+    }
+    var last = null;
+    try { last = localStorage.getItem(STORE); } catch (e) {}
+    best = LINES.filter(function (l) { return l.id === last; })[0] || LINES[0];
+  }
+
+  function render() {
+    if (!list) return;
+    list.innerHTML = '';
+    var order = LINES.filter(function (l) { return l.ok !== false; })
+      .concat(LINES.filter(function (l) { return l.ok === false; }));
+    order.forEach(function (ln) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lb-row' + (ln.ok === true ? ' ok' : (ln.ok === false ? ' bad' : ''));
+      b.appendChild(document.createElement('i'));
+      b.appendChild(document.createTextNode(ln.name));
+      if (ln === best && ln.ok === true) {
+        var p = document.createElement('span');
+        p.className = 'pick'; p.textContent = '推荐';
+        b.appendChild(p);
+      }
+      var m = document.createElement('span');
+      m.className = 'ms';
+      m.textContent = ln.ok === true ? fmt(ln.ms) : (ln.ok === false ? '不可达' : '测速中');
+      b.appendChild(m);
+      b.addEventListener('click', function () { dl(ln); });
+      list.appendChild(b);
+    });
+    if (stateEl) stateEl.textContent = '点一条线路开始下载';
+  }
+
+  function dl(ln) {
+    try { localStorage.setItem(STORE, ln.id); } catch (e) {}
+    if (stateEl) stateEl.textContent = '正在从「' + ln.name + '」下载…没反应就点别的线路';
+    var a = document.createElement('a');
+    a.href = ln.base + FILE;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 0);
+  }
+
+  function openBar() { if (bar) { bar.hidden = false; render(); } }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-cm-dl]')) { e.preventDefault(); openBar(); dl(best); return; }
+    if (t.closest('[data-cm-lines]')) { e.preventDefault(); openBar(); }
+  });
+
+  var closeBtn = document.getElementById('cmLbClose');
+  if (closeBtn) closeBtn.addEventListener('click', function () { bar.hidden = true; });
+
+  var copyBtn = document.getElementById('cmLbCopy');
+  if (copyBtn) copyBtn.addEventListener('click', function () {
+    var url = best.base + FILE;
+    var done = function () { if (stateEl) stateEl.textContent = '链接已复制，粘到迅雷 / IDM 里多线程下载更快'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, manual);
+    } else manual();
+    function manual() {
+      var ta = document.createElement('textarea');
+      ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { if (stateEl) stateEl.textContent = url; }
+      if (ta.parentNode) ta.parentNode.removeChild(ta);
+    }
+  });
+
+  function boot() {
+    Promise.all(LINES.map(probe)).then(function () {
+      pick();
+      if (!bar || bar.hidden) render();
+    });
+  }
+  if (window.requestIdleCallback) requestIdleCallback(boot, { timeout: 2500 });
+  else setTimeout(boot, 1200);
 })();
 </script>
 </body>
