@@ -40,9 +40,13 @@ function probeFeed(f) {
     } catch (e) { if (process.env.CM_SMOKE) console.log('[CM_SMOKE] probe ' + f.name + ' sync-throw: ' + e.message); finish(null); }
   });
 }
-async function pickFeed() {
-  const probed = await Promise.all(FEEDS.map(probeFeed));
-  for (const f of FEEDS) { if (probed.indexOf(f) >= 0) return f; }
+/* 选源：按声明顺序取第一个「latest.yml 合法」的源。
+   exclude 用于下载失败后的换源重试——跳过刚刚失败那条，别让用户在同一条死路上重试。 */
+async function pickFeed(exclude) {
+  const skip = exclude || [];
+  const cands = FEEDS.filter(function (f) { return skip.indexOf(f.url) < 0; });
+  const probed = await Promise.all(cands.map(probeFeed));
+  for (const f of cands) { if (probed.indexOf(f) >= 0) return f; }
   return null; // 全部超时/不可达
 }
 
@@ -65,6 +69,13 @@ global.__cmStoreBuild = isStoreBuild;
    策略：启动静默检查 → 发现新版自动后台下载 → 下载完提示（重启即装 / 退出时自动装）。
    Microsoft Store 版：整段跳过（见 isStoreBuild），检查更新 IPC 由商店口径 stub 应答。 */
 let autoUpdater = null;
+let lastFeedUrl = '';   // 当前生效的源；下载失败后换源重试要靠它跳过死路
+function fmtSpeed(bps) {
+  const n = Number(bps) || 0;
+  if (n <= 0) return '';
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB/s';
+  return Math.max(1, Math.round(n / 1024)) + ' KB/s';
+}
 function setupUpdater() {
   if (isStoreBuild) return null; // 商店版：更新由商店自动管理
   if (!app.isPackaged && !process.env.CM_UPDTEST) return null; // dev 跳过；CM_UPDTEST=1 强制启用（择源端到端验证用）
@@ -80,17 +91,35 @@ function setupUpdater() {
       try { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); } catch (e) {}
     };
     au.on('checking-for-update', () => send('cm-upd-event', { state: 'checking' }));
-    au.on('update-available', (info) => send('cm-upd-event', { state: 'available', version: info.version }));
+    au.on('update-available', (info) => {
+      // 体积从更新元数据取，别再硬编码（v1.7.16：此前写死「约 78MB」，包长大后会骗用户）
+      let mb = 0;
+      try {
+        const files = (info && info.files) || [];
+        if (files.length && files[0].size) mb = Math.round(files[0].size / 1048576);
+      } catch (e) {}
+      send('cm-upd-event', { state: 'available', version: info.version, mb: mb });
+    });
     au.on('update-not-available', () => send('cm-upd-event', { state: 'none' }));
-    au.on('download-progress', (p) => send('cm-upd-event', { state: 'downloading', percent: Math.round(p.percent || 0), mb: ((p.transferred || 0) / 1048576).toFixed(1) + '/' + ((p.total || 0) / 1048576).toFixed(1) }));
+    au.on('download-progress', (p) => send('cm-upd-event', {
+      state: 'downloading',
+      percent: Math.round(p.percent || 0),
+      mb: ((p.transferred || 0) / 1048576).toFixed(1) + '/' + ((p.total || 0) / 1048576).toFixed(1),
+      speed: fmtSpeed(p.bytesPerSecond)
+    }));
     au.on('update-downloaded', (info) => send('cm-upd-event', { state: 'ready', version: info.version }));
-    au.on('error', (err) => send('cm-upd-event', { state: 'error', message: String(err && err.message || err).slice(0, 140) }));
+    au.on('error', (err) => send('cm-upd-event', {
+      state: 'error',
+      message: String(err && err.message || err).slice(0, 140),
+      canRetry: !!lastFeedUrl   // 有源可用才给「换条线路重试」，否则按钮点了也没意义
+    }));
 
     async function cmCheck() {
       try {
         const feed = await pickFeed();
         if (!feed) return { ok: false, message: '镜像与官方源均不可达（网络受限，稍后再试）' };
         au.setFeedURL({ provider: 'generic', url: feed.url });
+        lastFeedUrl = feed.url;
         console.log('[updater] feed = ' + feed.name);
         const r = await au.checkForUpdates();
         const ver = r && r.updateInfo ? r.updateInfo.version : null;
@@ -103,6 +132,23 @@ function setupUpdater() {
     ipcMain.handle('cm-upd-download', async () => {
       try { await au.downloadUpdate(); return { ok: true }; }
       catch (e) { return { ok: false, message: String(e && e.message || e).slice(0, 140) }; }
+    });
+    /* 下载失败了换一条源再来（用户点「换条线路重试」触发）。
+       为什么要它：下载中途失败时 electron-updater 仍绑在原来那条源上，用户点重试只会
+       在同一条死路上再撞一次。跳过刚失败的源重新选，才叫真的「重试」。 */
+    ipcMain.handle('cm-upd-retry', async () => {
+      try {
+        const feed = await pickFeed(lastFeedUrl ? [lastFeedUrl] : []);   // 跳过刚失败的那条
+        if (!feed) return { ok: false, message: '其他线路也连不上，请稍后或在浏览器里手动下载' };
+        au.setFeedURL({ provider: 'generic', url: feed.url });
+        lastFeedUrl = feed.url;
+        console.log('[updater] retry feed = ' + feed.name);
+        await au.checkForUpdates();
+        await au.downloadUpdate();
+        return { ok: true, feed: feed.name };
+      } catch (e) {
+        return { ok: false, message: String(e && e.message || e).slice(0, 140) };
+      }
     });
     // ① 静默安装（isSilent=true：沿用原安装目录自动覆盖，不弹 NSIS 向导页）
     // ② isForceRunAfter=true：装完自动重启，用户点一次「立即重启」后全程无需再操作

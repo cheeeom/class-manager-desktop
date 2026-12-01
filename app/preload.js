@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('__CM_DESKTOP', {
 contextBridge.exposeInMainWorld('__CM_UPDATER', {
   check: function () { return ipcRenderer.invoke('cm-upd-check'); },
   download: function () { return ipcRenderer.invoke('cm-upd-download'); },
+  retry: function () { return ipcRenderer.invoke('cm-upd-retry'); },   // 换一条源重试（跳过刚失败的那条）
   install: function () { return ipcRenderer.invoke('cm-upd-install'); },
   onEvent: function (cb) {
     ipcRenderer.on('cm-upd-event', function (e, payload) { try { cb(payload); } catch (err) {} });

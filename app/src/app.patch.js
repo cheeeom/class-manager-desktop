@@ -45,12 +45,18 @@
     var t = document.getElementById('cmDeskUpdToast');
     if (t) t.remove();
   }
+  /* 下载中这一行的文案：百分比 + 已下载量 + 实时速度（速度由主进程按 bytesPerSecond 给） */
+  function cmUpdDlText(ev) {
+    var s = '正在下载新版本… ' + ev.percent + '%（' + ev.mb + ' MB）';
+    if (ev.speed) s += ' · ' + ev.speed;
+    return s;
+  }
   function cmUpdToast(ev) {
     var old = document.getElementById('cmDeskUpdToast');
     if (old && old.getAttribute('data-state') === ev.state && ev.state === 'downloading') {
       // 下载中：只刷新进度
       var d = old.querySelector('.cmUpdD');
-      if (d) d.textContent = '正在下载新版本… ' + ev.percent + '%（' + ev.mb + ' MB）';
+      if (d) d.textContent = cmUpdDlText(ev);
       var bar = old.querySelector('.cmUpdBar i');
       if (bar) bar.style.width = ev.percent + '%';
       return;
@@ -61,12 +67,13 @@
     box.setAttribute('data-state', ev.state);
     var html = '';
     if (ev.state === 'available') {
+      var sizeTxt = ev.mb ? ('新版约 ' + ev.mb + 'MB') : '新版已就绪';
       html = '<div class="t">🚀 发现新版本 v' + ev.version + '</div>' +
-        '<div class="d">新版约 78MB，下载完成后重启应用即可完成安装。<br>你也可以继续使用当前版本，之后可在 设置 → 关于本系统 手动检查。</div>' +
+        '<div class="d">' + sizeTxt + '，下载完成后重启应用即可完成安装。<br>你也可以继续使用当前版本，之后可在 设置 → 关于本系统 手动检查。</div>' +
         '<div class="r"><button class="btn btn-outline" id="cmUpdLater">暂不更新</button><button class="btn btn-primary" id="cmUpdNow">立即更新</button></div>';
     } else if (ev.state === 'downloading') {
       html = '<div class="t">⬇️ 正在下载新版本</div>' +
-        '<div class="d cmUpdD">正在下载新版本… ' + ev.percent + '%（' + ev.mb + ' MB）</div>' +
+        '<div class="d cmUpdD">' + cmUpdDlText(ev) + '</div>' +
         '<div class="cmUpdBar"><i style="width:' + ev.percent + '%"></i></div>' +
         '<div class="r"><button class="btn btn-outline" id="cmUpdHide">收起</button></div>';
     } else if (ev.state === 'ready') {
@@ -74,9 +81,14 @@
         '<div class="d">点击「立即重启」：自动关闭 → 沿用原目录静默覆盖安装 → 自动重启新版，全程无需其他操作。</div>' +
         '<div class="r"><button class="btn btn-outline" id="cmUpdLater2">稍后</button><button class="btn btn-primary" id="cmUpdInstall">立即重启</button></div>';
     } else if (ev.state === 'error') {
+      /* 失败别只丢一句英文报错：说明能怎么办，并给「换条线路重试」——
+         当前源挂了时，原地重试还是同一条死路，换源才有意义。 */
       html = '<div class="t">⚠️ 更新未完成</div>' +
         '<div class="d">' + (ev.message || '网络问题，稍后再试。') + '</div>' +
-        '<div class="r"><button class="btn btn-outline" id="cmUpdHide">关闭</button></div>';
+        '<div class="r">' +
+          (ev.canRetry ? '<button class="btn btn-primary" id="cmUpdRetry">换条线路重试</button>' : '') +
+          '<button class="btn btn-outline" id="cmUpdHide">关闭</button>' +
+        '</div>';
     }
     box.innerHTML = html;
     document.body.appendChild(box);
@@ -85,6 +97,20 @@
       box.setAttribute('data-state', 'downloading');
       box.querySelector('.r').innerHTML = '<div class="d cmUpdD">正在连接更新源…</div><div class="cmUpdBar"><i style="width:2%"></i></div>';
       window.__CM_UPDATER.download();
+    });
+    bind('cmUpdRetry', function () {
+      box.setAttribute('data-state', 'downloading');
+      var ttl = box.querySelector('.t');
+      if (ttl) ttl.textContent = '⬇️ 正在下载新版本';
+      var r = box.querySelector('.r');
+      if (r) r.innerHTML = '<div class="d cmUpdD">正在换一条线路重连…</div><div class="cmUpdBar"><i style="width:2%"></i></div>';
+      var fail = function (msg) { cmUpdToast({ state: 'error', message: msg, canRetry: false }); };
+      try {
+        window.__CM_UPDATER.retry().then(function (res) {
+          if (res && res.ok) return;
+          fail((res && res.message) || '换源失败，请稍后重试');
+        })['catch'](function () { fail('换源失败，请稍后重试'); });
+      } catch (e) { fail('换源失败，请稍后重试'); }
     });
     bind('cmUpdLater', function () { cmUpdDeclined = true; cmUpdCloseToast(); });
     bind('cmUpdHide', function () { cmUpdCloseToast(); });

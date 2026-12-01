@@ -94,6 +94,7 @@ t('③e 注入层契约：更新弹窗与设置页桌面化', () => {
   has(p, 'cmUpdToast', '更新弹窗函数');
   has(p, '__CM_UPDATER.download', '弹窗「立即更新」走下载桥');
   has(p, 'cmUpdDeclined', '「暂不」后本会话不再自动弹');
+  has(p, 'cmUpdRetry', '更新失败给「换条线路重试」（当前源挂了原地重试没用）');
   has(p, '单机版', '关于卡桌面版介绍');
   has(p, '自动更新', '关于卡更新说明');
   has(p, "ah3.parentNode.insertBefore(row, ah3.nextSibling)", '检查更新栏 = 关于卡第一栏（紧随标题）');
@@ -219,9 +220,13 @@ t('⑤主进程安全基线', () => {
   has(m, 'releases/latest/download/', 'latest.yml 走 latest/download 固定路径（免 tag 依赖）');
   has(m, 'gh-proxy.com', '镜像主源（实测直连可达 206/200）');
   has(m, "/^version:\\s*\\d/m", 'latest.yml 合法性校验（防镜像劫持返回 HTML）');
+  has(m, 'myqcloud.com', '国内 COS 源在列（实测 12MB/s 级，替代下载体验）');
+  has(m, "'cm-upd-retry'", '换源重试 IPC（下载失败换一条线路，不在同一条死路上重试）');
+  has(m, 'bytesPerSecond', '下载进度带实时速度');
   const pre = fs.readFileSync(path.join(HERE, 'preload.js'), 'utf8');
   has(pre, 'contextBridge', '桥接方式暴露');
   has(pre, '__CM_UPDATER', '更新器受控桥');
+  has(pre, 'cm-upd-retry', '桥接透出换源重试');
   notHas(pre, 'nodeIntegration', 'preload 不开 Node');
 });
 

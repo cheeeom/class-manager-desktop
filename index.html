@@ -791,17 +791,46 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
 </script>
 
 <script>
-/* 版本号自动跟版：读 GitHub Latest Release，失败静默用静态兜底（v1.5.4 起，治落地页版本化石） */
+/* 版本号自动跟版（v1.5.4 起，治落地页版本化石）
+   顺序：国内 COS 的 latest.yml（373 字节，已配 CORS，国内秒回）→ GitHub API → 静态兜底。
+   为什么改：api.github.com 在国内基本拉不到，版本号会一直停在静态值，像停更了。 */
 (function () {
+  var el = document.getElementById('vVer');
+  var YML = 'https://6261-banjiguanlizhushou-d8crnfc3ab97e-1466839507.cos.ap-shanghai.myqcloud.com/dl/latest.yml';
+  var API = 'https://api.github.com/repos/cheeeom/class-manager-desktop/releases/latest';
+
+  function apply(tag) {
+    if (!el || !tag) return false;
+    var t = String(tag).trim();
+    if (t.charAt(0) !== 'v') t = 'v' + t;
+    if (!/^v\d/.test(t)) return false;
+    el.textContent = 'WINDOWS 桌面版 · ' + t.toUpperCase();
+    return true;
+  }
+  function timedFetch(url, asText) {
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) {}
+    var opt = { cache: 'no-store' };
+    if (ctl) opt.signal = ctl.signal;
+    var timer = setTimeout(function () { try { ctl && ctl.abort(); } catch (e) {} }, 6000);
+    return fetch(url, opt).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) return asText ? '' : null;
+      return asText ? r.text() : r.json();
+    })['catch'](function () { clearTimeout(timer); return asText ? '' : null; });
+  }
+  function fromCos() {
+    return timedFetch(YML, true).then(function (t) {
+      var m = /^version:\s*(\S+)/m.exec(t || '');
+      return m ? m[1] : '';
+    });
+  }
+  function fromGh() {
+    return timedFetch(API, false).then(function (j) { return (j && j.tag_name) || ''; });
+  }
+
   try {
-    fetch('https://api.github.com/repos/cheeeom/class-manager-desktop/releases/latest')
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        var tag = j && j.tag_name;
-        if (!tag || tag.charAt(0) !== 'v') return;
-        var el = document.getElementById('vVer');
-        if (el) el.textContent = 'WINDOWS 桌面版 · ' + tag.toUpperCase();
-      }).catch(function () {});
+    fromCos().then(function (v) { return apply(v) ? v : fromGh(); }).then(apply)['catch'](function () {});
   } catch (e) {}
 })();
 </script>
@@ -811,7 +840,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDonate(
   <div class="lb-list" id="cmLbList"></div>
   <div class="lb-foot">
     <button type="button" class="lnk" id="cmLbCopy" style="text-align:left">复制链接，用迅雷 / IDM 多线程下载</button>
-    <a class="lnk" href="https://github.com/cheeeom/class-manager-desktop/releases/latest" target="_blank" rel="noopener" style="align-self:flex-start">还是不行？去发布页手动下载</a>
+    <a class="lnk" href="https://6261-banjiguanlizhushou-d8crnfc3ab97e-1466839507.cos.ap-shanghai.myqcloud.com/dl/ClassManager-Setup.exe" rel="noopener" style="align-self:flex-start">还下不动？直连国内节点（腾讯云）</a>
   </div>
   <button type="button" class="lb-close" id="cmLbClose" aria-label="关闭">×</button>
 </div>
