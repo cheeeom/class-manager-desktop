@@ -45,13 +45,22 @@ app.whenReady().then(async () => {
     await win.loadURL(URL_LIVE);
     await wait(1800);
 
-    // 1) 版本号：公网那份必须是 v3.10.2
-    const ver = await js('(function(){var a=document.querySelector(".login-version"),b=document.querySelector(".sidebar-footer");return [a?a.textContent.trim():"",b?b.textContent.trim():""].join("|");})()');
-    rec(ver.indexOf('v3.10.2') >= 0, '线上登录页/侧栏版本 = v3.10.2', ver);
+    // 1) 版本号：以线上 sw.js 的 CACHE_NAME 为准（版本无关，跟版不用改本文件）
+    const liveVer = await js("fetch('./sw.js?t='+Date.now()).then(function(r){return r.text();}).then(function(t){var m=t.match(/class-manager-(v[0-9.]+)/);return m?m[1]:'';})");
+    let ver = await js('(function(){var a=document.querySelector(".login-version"),b=document.querySelector(".sidebar-footer");return [a?a.textContent.trim():"",b?b.textContent.trim():""].join("|");})()');
+    // SW 可能还拿着上一版的 index：清掉缓存重来一次，别把「没更新」误判成「上线失败」
+    if (!liveVer || String(ver).indexOf(liveVer) < 0) {
+      await js('caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));})');
+      win.webContents.reload();
+      await new Promise((r) => win.webContents.once('did-finish-load', r));
+      await wait(1800);
+      ver = await js('(function(){var a=document.querySelector(".login-version"),b=document.querySelector(".sidebar-footer");return [a?a.textContent.trim():"",b?b.textContent.trim():""].join("|");})()');
+    }
+    rec(!!liveVer && String(ver).indexOf(liveVer) >= 0, '线上登录页/侧栏版本 = ' + liveVer, ver);
 
     // 2) SW 是否已接管（缓存名从 caches 里读，证明新 SW 装上了）
     const cacheName = await js('caches.keys().then(function(k){return k.join(",");})');
-    rec(String(cacheName).indexOf('v3.10.2') >= 0, 'Service Worker 缓存已换新', String(cacheName).slice(0, 120));
+    rec(!!liveVer && String(cacheName).indexOf(liveVer) >= 0, 'Service Worker 缓存已换新', String(cacheName).slice(0, 120));
 
     // 3) 解锁进应用
     await js('localStorage.setItem("cm_onboarded","1");localStorage.setItem("cm_nopwd","1");1');
@@ -109,6 +118,32 @@ app.whenReady().then(async () => {
     // 8) 联系作者邮箱
     const mail = await js('(function(){var a=document.querySelector("a[href^=\'mailto:\']");return a?a.getAttribute("href"):"none";})()');
     rec(String(mail).indexOf('chee777e@qq.com') >= 0, '应用内联系邮箱 = chee777e@qq.com', String(mail));
+
+    // 9) 今日请假名单的类别彩色标签（当版主功能）
+    const lvSeed = await js(`(function(){
+      function d(o){ var t=new Date(); t.setDate(t.getDate()+o); return t.toISOString().slice(0,10); }
+      state.students=[{id:1,name:"张三",sid:1,credit:10},{id:2,name:"李四",sid:2,credit:10},{id:3,name:"王五",sid:3,credit:10}];
+      state.leaves=[
+        {id:1,studentId:1,type:'sick',startDate:d(-1),endDate:d(1),duration:3,reason:'发烧',status:'pending'},
+        {id:2,studentId:2,type:'personal',startDate:d(0),endDate:d(0),duration:1,reason:'',status:'pending'},
+        {id:3,studentId:3,type:'official',startDate:d(0),endDate:d(1),duration:2,reason:'比赛',status:'pending'}
+      ];
+      state.nextLeaveId=10; saveData(); renderDashboard();
+      try{ showTodayLeaveList(); }catch(e){ return 'ERR:'+e.message; }
+      return 'ok';
+    })()`);
+    rec(lvSeed === 'ok', '首页请假卡能弹出名单', lvSeed);
+    await wait(500);
+    const badges = await js(`(function(){
+      var bs=document.querySelectorAll('#leaveListModal .lv-badge');
+      return JSON.stringify([].slice.call(bs).map(function(b){var cs=getComputedStyle(b);return {t:b.textContent.trim(),c:b.className,fg:cs.color,bg:cs.backgroundColor};}));
+    })()`);
+    let bl = [];
+    try { bl = JSON.parse(badges || '[]'); } catch (e) { bl = []; }
+    rec(bl.length === 3, '三行各有一个类别标签', 'n=' + bl.length);
+    rec(bl.map(function(b){ return b.t; }).join(',') === '病假,事假,公假', '类别文字与请假类型对得上', bl.map(function(b){ return b.t; }).join(','));
+    rec(new Set(bl.map(function(b){ return b.fg + '|' + b.bg; })).size === 3, '三种类型三段颜色互不相同', bl.map(function(b){ return b.fg; }).join(' / '));
+    await shot('_live_3_leave_badges.png');
   } catch (e) {
     rec(false, '探针整体异常', e.message.slice(0, 160));
   }
