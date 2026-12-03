@@ -139,18 +139,26 @@
       for (var j = 0; j < btns.length; j++) btns[j].style.display = 'none';
       var tks = document.querySelectorAll('button[onclick*="configSyncPwd"], button[onclick*="doPushToCloud"], button[onclick*="autoSyncFromCloud"]');
       for (var k = 0; k < tks.length; k++) tks[k].style.display = 'none';
+      /* v1.7.21 网页版 v3.10.6 把「清空数据」拆成两个入口，多出来的「💣 清空并同步所有设备」
+         在桌面版是纯误导（单机、无云端可清）。按 onclick 白名单隐藏 —— 结构判据，文案怎么改都不会失配。 */
+      var allDevBtns = document.querySelectorAll('button[onclick*="clearDataAllDevices"]');
+      for (var q = 0; q < allDevBtns.length; q++) allDevBtns[q].style.display = 'none';
       // 「登录密码仅限本机登录」是网页版多设备场景产物，桌面版无意义（整个区已隐藏，此处双保险）
       var chk = document.getElementById('pwdLocalOnlyChk');
       if (chk && chk.closest('label')) chk.closest('label').style.display = 'none';
-      // 危险操作提示改为桌面版口径（原文提及"从云端恢复/同步清空云端"，桌面版无云端）
+      /* 危险区说明改成桌面口径。
+         ⚠ 锚点绝不能用整句：v3.10.6 已把这段整段重写（原文里的「从云端恢复」会用」已不存在），
+           按句子匹配会**静默失配、不报错**，桌面版就会留着「会连云端一起清空」这种假说明。
+         改用任何版本都有的备份提示「导出数据」定位那一个 div（按钮容器的文本里没有这个词）。 */
       for (var m = 0; m < hs.length; m++) {
         if (hs[m].textContent.indexOf('危险操作') >= 0) {
           var dsec = hs[m].closest('.settings-section');
           if (dsec) {
             var divs = dsec.querySelectorAll('div');
             for (var n = 0; n < divs.length; n++) {
-              if (divs[n].textContent.indexOf('从云端恢复」会用') >= 0) {
-                divs[n].innerHTML = '「清空数据」清空<b>本机全部数据</b>，且不可撤销。<br>执行前建议先「💾 导出数据」留一份备份（桌面版数据仅在本机，无云端副本）。';
+              if (divs[n].textContent.indexOf('导出数据') >= 0) {
+                divs[n].innerHTML = '「🗑 清空本机数据」清空<b>本机全部数据</b>，且不可撤销。<br>桌面版数据只在本机、没有云端副本，清掉就是清掉了 —— 执行前务必先「💾 导出数据」留一份备份。';
+                break;
               }
             }
           }
@@ -185,11 +193,17 @@
     }
   }
   function wrapDangerousFns() {
-    if (typeof window.clearData === 'function' && !window.clearData.__cmDeskGate) {
+    /* v1.7.21：网页版 v3.10.6 新增 clearDataAllDevices（清空本机 + 强推空云端）。
+       桌面版单机无云端，它和「清空本机」实际是同一件事，但网页版那个函数**不经管理员闸**，
+       只弹原生 confirm + 手打「清空云端」。按钮已在 stripCloudUI 里隐藏，这里再包一层做纵深防御：
+       万一哪天隐藏失配、或在控制台被调起，仍然要过管理员密码，且只清本机、不碰任何云端链路。 */
+    ['clearData', 'clearDataAllDevices'].forEach(function (name) {
+      var fn = window[name];
+      if (typeof fn !== 'function' || fn.__cmDeskGate) return;
       var wrapped = function () { adminGate(function () { gxWipeLocal(); }); };
       wrapped.__cmDeskGate = true;
-      window.clearData = wrapped;
-    }
+      window[name] = wrapped;
+    });
   }
   /* v1.4.1 桌面单机清空：复刻网页版 clearData 的 schema 重置段（15021-15036），
      砍掉两道原生 confirm（图四样式不统一根因）与「同步清空云端」链路（pushWipeToCloud
@@ -1266,7 +1280,7 @@
     var intro = el('div', 'cmDeskAbout');
     intro.style.cssText = 'margin:10px 0 12px;padding:10px 12px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);border-radius:10px;font-size:12.5px;color:var(--text-secondary,#5F5E5A);line-height:1.9';
     intro.innerHTML =
-      '📦 <b>桌面版 v' + D.version + ' 更新</b>：兑换商店大版本（15 件默认商品、扫码核销、补齐按钮）；新增学生查询端（学号+专属码，扫码卡一键查询）与学生自助兑换；学分批量按寝室加减分、劳动整改批量多选；查询提速至秒级。<br>' +
+      '📦 <b>桌面版 v' + D.version + ' 更新</b>：班委岗位想删就删——系统自带 8 个和自定义岗位一样能删，删掉不占位、可随时恢复，改过的名字职责颜色都保留；清空入口收进管理员密码闸。<br>' +
       '🖥️ 单机版：数据仅保存在这台电脑上；' + (D.store ? '通过 Microsoft Store 安装，更新由商店自动管理。' : '自动更新——发现新版左下角弹窗询问后进行。') + '<br>' +
       '<span style="color:var(--text-muted,#8C8577)">' + COPYRIGHT + ' · 转发分享请保留开发者署名</span>';
     var rows = about.querySelectorAll(':scope > div');
