@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld('__CM_PRO', {
   reportPdf: function (html, name) { return ipcRenderer.invoke('cm-pro-report-pdf', { html: html, name: name }); }
 });
 
+/* 标题栏配色（v1.7.21）：系统标题栏已隐藏，右上角按钮区底色要跟着主题走。
+   页面只能传两个颜色值，主进程侧会校验 #RRGGBB。 */
+contextBridge.exposeInMainWorld('__CM_TITLEBAR', {
+  set: function (color, symbol) { return ipcRenderer.invoke('cm-titlebar-set', { color: color, symbol: symbol }); }
+});
+
 /* 剪贴板（v1.2.0）：主进程直写直读，file:// 下比 navigator.clipboard 可靠 */
 /* 开发者密钥校验（v1.2.5）：SHA-256 在主进程比对 */
 contextBridge.exposeInMainWorld('__CM_DEV', {

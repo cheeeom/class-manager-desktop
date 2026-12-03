@@ -71,7 +71,9 @@ t('③注入层契约：零密码模式', () => {
 t('③b 注入层契约：管理员闸与可跳过语义', () => {
   const p = fs.readFileSync(path.join(HERE, 'src', 'app.patch.js'), 'utf8');
   has(p, 'function adminGate', '管理员闸函数');
-  has(p, 'window.clearData.__cmDeskGate', 'clearData 包装防重入');
+  has(p, 'wrapped.__cmDeskGate = true', 'clearData 包装打防重入标记');
+  has(p, 'window[name] = wrapped', '包装结果装回原函数名');
+  has(p, "'clearData', 'clearDataAllDevices'", '两个清空入口都套管理员闸');
   has(p, '「<b>清空</b>」两字确认', '未设管理员密码时的降级确认');
   has(p, "USER_SET_ADMIN = 'cm_admin_user_set'", '区分「用户设过管理员密码」与默认哈希');
 });
@@ -336,7 +338,9 @@ t('M3 学期报告引擎契约', function () {
   has(distHtml || '', 'function pngExport', '页面导出基建存在（长图复用页面函数）');
   has(p, "pngExport(lastCanvas", '长图导出复用页面 pngExport');
   has(p, 'REASON_CATALOG_FLAT[reason]', '原因反查大类（原因目录）');
-  has(p, "lsGet(CM_RPT_LS_CMT)", '老师寄语本地保存');
+  has(p, 'function cmReportCmtGet', '老师寄语读取（与评语助手同源）');
+  has(p, 'm[id] || m[String(id)]', '寄语取自 state.comments[学生id]');
+  notHas(p, 'lsGet(CM_RPT_LS_CMT)', '不再读 localStorage 台账（旧实现导致寄语永远空白）');
   has(pre, 'reportPdf', 'preload PDF 桥');
   has(css, '.cmDesk-report-panel', '报告面板样式');
   has(css, '.cmDesk-pro-badge', 'PRO 徽章样式');

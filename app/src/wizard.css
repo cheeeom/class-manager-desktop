@@ -1,12 +1,36 @@
 /* 班主任工作台 · 桌面版注入样式（向导 / 小模态 / 安全卡输入） */
+
+/* ==================== 弹层基线（v1.7.21 统一） ====================
+   桌面层原本有三套各自为政的弹窗：向导(.cmDesk-wizard/.cmDesk-mask)、Pro 与打赏
+   (.cmDesk-modal-overlay/.cmDesk-donate-card)、引导气泡(.cmDesk-guide)，
+   三套的遮罩色、模糊、圆角、阴影、入场动画全不一样，跟主应用 .modal 也不是一套，
+   点开能明显感觉到「这不是同一个应用」。这里把参数收成一份，全部引用变量：
+     遮罩 = rgba(0,0,0,.4) + blur(4px)    与主应用 .modal-overlay 同款（原桌面版是暖棕 0.45~0.55）
+     圆角 = var(--radius) = 14px          与主应用 .modal 同款（原桌面版是 16px）
+     阴影 = 0 20px 60px rgba(0,0,0,.15)   与主应用 .modal 同款（原桌面版 .28~.35，压得发黑）
+     动画 = cmModalIn .38s 弹性           与主应用 .modal 同款
+   ⚠️ 以后新加弹窗一律用这几个变量，别再手写 rgba 和 px。 */
+:root{
+  --cm-mask:rgba(0,0,0,.4);
+  --cm-card-radius:var(--radius,14px);
+  --cm-card-shadow:0 20px 60px rgba(0,0,0,.15);
+}
+html.dark{
+  /* 暗色下 .15 的黑影等于没有，弹窗会「贴」在背景上，所以单独加深；形状仍与浅色一致 */
+  --cm-card-shadow:0 20px 60px rgba(0,0,0,.55);
+}
 .cmDesk-wizard,.cmDesk-mask{
   position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;
-  background:rgba(30,26,20,0.55);backdrop-filter:blur(3px);
+  background:var(--cm-mask);backdrop-filter:blur(4px);
 }
 .cmDesk-wcard,.cmDesk-modal{
   width:min(560px,92vw);max-height:88vh;overflow:auto;background:var(--card-bg,#FFFDF7);
-  border:1px solid var(--border,#E6DECD);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.35);
-  padding:22px 24px;
+  border:1px solid var(--border,#E6DECD);border-radius:var(--cm-card-radius);box-shadow:var(--cm-card-shadow);
+  padding:22px 24px;animation:cmModalIn .38s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes cmModalIn{
+  from{opacity:0;transform:scale(.92)}
+  to{opacity:1;transform:scale(1)}
 }
 .cmDesk-modal{width:min(420px,92vw)}
 .cmDesk-wstep{font-size:12px;color:var(--text-muted,#8C8577);letter-spacing:1px;margin-bottom:8px}
@@ -100,8 +124,8 @@ body{
 .cmDeskUpdToast{
   position:fixed;left:20px;bottom:20px;z-index:2147482900;
   width:330px;max-width:calc(100vw - 40px);
-  background:var(--card-bg,#FFFDF7);border:1px solid var(--border,#E6DECD);border-radius:14px;
-  box-shadow:0 14px 44px rgba(0,0,0,.32);
+  background:var(--card-bg,#FFFDF7);border:1px solid var(--border,#E6DECD);border-radius:var(--cm-card-radius);
+  box-shadow:0 12px 36px rgba(0,0,0,.16);
   padding:14px 16px;font-size:13px;color:var(--text,#2B2B33);
   animation:cmUpdIn .28s ease;
 }
@@ -115,8 +139,10 @@ body{
 @media(prefers-reduced-motion:reduce){.cmDeskUpdToast{animation:none}}
 
 /* ---------- 新手示例体验 · 指引气泡（v1.0.9） ---------- */
-.cmDesk-guide{position:fixed;z-index:2147483000;width:300px;background:var(--card-bg,#fff);border:1px solid var(--border,#e6decd);border-radius:14px;box-shadow:0 18px 48px rgba(60,40,20,.20);padding:14px 16px;animation:cmDeskGuideIn .28s ease}
+.cmDesk-guide{position:fixed;z-index:2147483000;width:300px;background:var(--card-bg,#fff);border:1px solid var(--border,#e6decd);border-radius:var(--cm-card-radius);box-shadow:0 12px 36px rgba(0,0,0,.16);padding:14px 16px;animation:cmDeskGuideIn .28s ease}
 @keyframes cmDeskGuideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* v1.7.21 遮罩专用：只做淡入，不跟卡片一起缩放（缩放会让整页内容「呼吸」一下，很廉价） */
+@keyframes cmCoverIn{from{opacity:0}to{opacity:1}}
 .cmDesk-gstep{font-size:12px;color:var(--text-muted,#8c8577);margin-bottom:4px}
 .cmDesk-gtitle{font-size:15px;font-weight:700;color:var(--primary,#a63a2b);margin-bottom:6px}
 .cmDesk-gtext{font-size:12.5px;color:var(--text-secondary,#5f5e5a);line-height:1.8;margin-bottom:12px}
@@ -128,8 +154,8 @@ body{
 .cmDeskDonate{margin:10px 0 12px;padding:10px 12px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);border-radius:10px}
 .cmDeskDonate-t{font-size:12.5px;color:var(--text-secondary,#5F5E5A);margin-bottom:8px}
 .cmDeskDonate-r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.cmDesk-modal-overlay{position:fixed;inset:0;z-index:2147483400;background:rgba(43,35,24,.45);display:flex;align-items:center;justify-content:center;animation:cmDeskGuideIn .2s ease}
-.cmDesk-donate-card{position:relative;background:var(--card-bg,#FFFDF7);border:1px solid var(--border,#E6DECD);border-radius:16px;box-shadow:0 24px 64px rgba(60,40,20,.28);padding:22px 26px;max-width:440px;width:min(440px,92vw);text-align:center}
+.cmDesk-modal-overlay{position:fixed;inset:0;z-index:2147483400;background:var(--cm-mask);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;animation:cmCoverIn .2s ease}
+.cmDesk-donate-card{position:relative;background:var(--card-bg,#FFFDF7);border:1px solid var(--border,#E6DECD);border-radius:var(--cm-card-radius);box-shadow:var(--cm-card-shadow);padding:22px 26px;max-width:440px;width:min(440px,92vw);text-align:center;animation:cmModalIn .38s cubic-bezier(.34,1.56,.64,1)}
 .cmDesk-donate-card h3{font-family:var(--font-display);font-size:16px;color:var(--primary,#A63A2B);margin-bottom:14px}
 .cmDesk-donate-qr{display:block;width:200px;height:200px;margin:0 auto 12px;border:1px solid var(--border,#E6DECD);border-radius:12px;background:#fff;object-fit:contain}
 .cmDesk-donate-card p{font-size:12.5px;color:var(--text-secondary,#5F5E5A);line-height:1.8;margin:0}
@@ -172,10 +198,15 @@ body{
 .cmDesk-pro-act{display:flex;flex-direction:column;align-items:center;gap:8px;margin:10px 0 8px}
 .cmDesk-pro-act .btn{width:min(300px,100%);justify-content:center;text-align:center;display:flex;align-items:center;box-sizing:border-box;padding:10px 0;font-size:13.5px}
 #cmProGo{display:flex;width:min(300px,100%);margin:10px auto 0;justify-content:center;align-items:center;box-sizing:border-box;padding:11px 0;font-size:14.5px;letter-spacing:6px;text-indent:6px}
+/* 2026-12-02 修：原来只写了 border，没写 background/color ⇒ 暗色主题下这两个输入框是白底黑字，
+   和深色弹窗格格不入（Pro 弹窗里最扎眼的一块白）。顺手把重复定义的两条合并成一条。 */
 .cmDesk-pro-manual{font-size:12px;color:var(--text-secondary,#5F5E5A);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px}
-.cmDesk-pro-manual input{flex:1;min-width:180px;font-family:monospace;font-size:11px;padding:7px 9px;border:1px solid var(--border,#E6DECD);border-radius:8px}
-.cmDesk-pro-manual{font-size:12px;color:var(--text-secondary,#5F5E5A);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.cmDesk-pro-manual input{flex:1;min-width:180px;font-family:monospace;font-size:11px;padding:7px 9px;border:1px solid var(--border,#E6DECD);border-radius:8px}
+.cmDesk-pro-manual input{
+  flex:1;min-width:180px;font-family:monospace;font-size:11px;padding:7px 9px;
+  border:1px solid var(--border,#E6DECD);border-radius:8px;
+  background:var(--card-bg,#FFFDF7);color:var(--text,#2B2B33);
+}
+.cmDesk-pro-manual input::placeholder{color:var(--text-muted,#8C8577)}
 .cmDesk-pro-msg{font-size:11.5px;color:var(--text-muted,#8C8577);line-height:1.7;margin-top:8px}
 
 /* ---------- v1.2.6 Pro 已激活卡（B 印章式）：暖黑底 + 金发丝边 + 早鸟钢印 + 开发者署名 ---------- */
@@ -204,7 +235,7 @@ html.dark .cmDesk-procard{background:#1D150C}
 .cmDesk-rp-row{margin-bottom:10px}
 .cmDesk-rp-row label{display:block;font-size:12px;color:var(--text-secondary,#5F5E5A);margin-bottom:4px}
 .cmDesk-rp-row select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border,#E6DECD);border-radius:8px;background:var(--row-bg,#FBF8F1);font-size:13px}
-.cmDesk-rp-row textarea{width:100%;box-sizing:border-box;margin-top:8px;padding:8px 10px;border:1px solid var(--border,#E6DECD);border-radius:8px;font-size:12.5px;resize:vertical;font-family:inherit}
+.cmDesk-rp-row textarea{width:100%;box-sizing:border-box;margin-top:8px;padding:8px 10px;border:1px solid var(--border,#E6DECD);border-radius:8px;font-size:12.5px;resize:vertical;font-family:inherit;background:var(--row-bg,#FBF8F1);color:var(--text,#2B2B33)}
 .cmDesk-rp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .cmDesk-rp-preview{max-height:52vh;overflow:auto;border:1px solid var(--border,#E6DECD);border-radius:10px;background:var(--row-bg,#FBF8F1);padding:10px}
 .cmDesk-rp-preview canvas{display:block;width:100%;height:auto;border-radius:8px;box-shadow:0 2px 10px rgba(60,40,20,.12)}
@@ -514,6 +545,28 @@ html.gx-motion-off .cm-rise{
 
 /* ---------- 打印与导出：零动效 ----------
    学期报告 PDF、荣誉证书、截图制品里绝不能有动画残留。 */
+/* ==================== 标题栏融合（v1.7.21） ====================
+   系统那条白底标题栏已经在 main.js 里隐藏了（titleBarStyle:'hidden'），改由页面顶栏
+   自己当标题栏，三条配套规则缺一不可：
+     ① 整条顶栏可拖动窗口（-webkit-app-region:drag）
+     ② 右侧给系统按钮让位（最小化/最大化/关闭由 titleBarOverlay 画，约 138px 宽）
+     ③ 底色换成页面底色，和下方内容连成一片（原来是半透明白 + 毛玻璃，压在米色上像贴了张纸）
+   ⚠️ drag 会让子元素默认不可点，所有可交互元素必须显式 no-drag，否则刷新/导入/添加学生全失灵。 */
+.topbar{
+  -webkit-app-region:drag;
+  padding-right:150px;
+  background:var(--bg);
+  backdrop-filter:none;
+}
+.topbar-right,
+.topbar #cbAlertChip,
+.topbar a,
+.topbar button,
+.topbar input,
+.topbar select{ -webkit-app-region:no-drag; }
+/* 顶栏与窗口按钮区同高 64px，系统按钮正好垂直居中落在顶栏里 */
+.topbar #pageTitle{ -webkit-app-region:drag; }
+
 @media print{
   *,*::before,*::after{
     animation:none!important;transition:none!important;

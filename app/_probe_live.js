@@ -144,6 +144,29 @@ app.whenReady().then(async () => {
     rec(bl.map(function(b){ return b.t; }).join(',') === '病假,事假,公假', '类别文字与请假类型对得上', bl.map(function(b){ return b.t; }).join(','));
     rec(new Set(bl.map(function(b){ return b.fg + '|' + b.bg; })).size === 3, '三种类型三段颜色互不相同', bl.map(function(b){ return b.fg; }).join(' / '));
     await shot('_live_3_leave_badges.png');
+
+    // 10) 班委默认岗可删 + 恢复入口（v3.10.4）
+    const cmState = await js(`(function(){
+      try{ document.getElementById('leaveListModal') && document.getElementById('leaveListModal').remove(); }catch(e){}
+      navigateTo('committee');
+      var cs=document.querySelectorAll('#committeeGrid .committee-card:not(.committee-add)');
+      var withDel=[].slice.call(cs).filter(function(c){
+        return [].slice.call(c.querySelectorAll('button')).some(function(b){ return b.textContent.indexOf('删除')>=0; });
+      });
+      return JSON.stringify({
+        n: cs.length,
+        del: withDel.length,
+        restoreFn: typeof committeeHiddenPositions === 'function' && typeof restoreCommitteePos === 'function',
+        bar: !!document.querySelector('.cc-restore-bar')
+      });
+    })()`);
+    let cs2 = {};
+    try { cs2 = JSON.parse(cmState || '{}'); } catch (e) { cs2 = {}; }
+    rec(cs2.n === 8, '线上班委页 8 张默认卡', 'n=' + cs2.n);
+    rec(cs2.del === 8, '每张默认卡都有删除按钮', 'del=' + cs2.del);
+    rec(cs2.restoreFn === true, '删除/恢复函数在线', String(cs2.restoreFn));
+    rec(cs2.bar === false, '没删过时不显示恢复条', String(cs2.bar));
+    await shot('_live_4_committee.png');
   } catch (e) {
     rec(false, '探针整体异常', e.message.slice(0, 160));
   }

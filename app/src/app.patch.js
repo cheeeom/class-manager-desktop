@@ -1280,7 +1280,7 @@
     var intro = el('div', 'cmDeskAbout');
     intro.style.cssText = 'margin:10px 0 12px;padding:10px 12px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);border-radius:10px;font-size:12.5px;color:var(--text-secondary,#5F5E5A);line-height:1.9';
     intro.innerHTML =
-      '📦 <b>桌面版 v' + D.version + ' 更新</b>：班委岗位想删就删——系统自带 8 个和自定义岗位一样能删，删掉不占位、可随时恢复，改过的名字职责颜色都保留；清空入口收进管理员密码闸。<br>' +
+      '📦 <b>桌面版 v' + D.version + ' 更新</b>：班委岗位想删就删（自带 8 个也能删、可恢复，改过的名字职责颜色保留）；顶栏与窗口融为一体，弹窗统一成一套；清空入口收进密码闸。<br>' +
       '🖥️ 单机版：数据仅保存在这台电脑上；' + (D.store ? '通过 Microsoft Store 安装，更新由商店自动管理。' : '自动更新——发现新版左下角弹窗询问后进行。') + '<br>' +
       '<span style="color:var(--text-muted,#8C8577)">' + COPYRIGHT + ' · 转发分享请保留开发者署名</span>';
     var rows = about.querySelectorAll(':scope > div');
@@ -4322,6 +4322,41 @@
   }
 
   /* ---------- 启动 ---------- */
+  /* ---------- v1.7.21 标题栏配色跟随主题 / 皮肤 ----------
+     系统标题栏隐藏后，右上角按钮区的底色由 titleBarOverlay 决定，它吃不到 CSS 变量，
+     所以要把「当前主题算出来的颜色」推给主进程。主题与皮肤都只动 html 的 class / data-skin，
+     盯住这两处即可覆盖全部组合（浅色、暗色、跟随系统、各套皮肤）。
+     正常路径只传 #RRGGBB；主进程侧也会再校验一次，坏值直接拒。 */
+  function cmHex6(v) {
+    var s = String(v || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) return '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+    return null;
+  }
+  function cmTitlebarSync() {
+    var api = window.__CM_TITLEBAR;
+    if (!api || typeof api.set !== 'function') return;
+    var cs = null;
+    try { cs = getComputedStyle(document.documentElement); } catch (e) { return; }
+    if (!cs) return;
+    var color = cmHex6(cs.getPropertyValue('--bg')) || '#F6F2E9';
+    var symbol = cmHex6(cs.getPropertyValue('--text-secondary')) || '#5C574F';
+    try { api.set(color, symbol); } catch (e) {}
+  }
+  function cmTitlebarInit() {
+    cmTitlebarSync();
+    var t = null;
+    var soon = function () { if (t) clearTimeout(t); t = setTimeout(cmTitlebarSync, 60); };
+    try {
+      new MutationObserver(soon).observe(document.documentElement, {
+        attributes: true, attributeFilter: ['class', 'data-skin', 'style']
+      });
+    } catch (e) {}
+    try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', soon); } catch (e) {}
+    window.__CM_DESK_TEST.cmTitlebarSync = cmTitlebarSync;   // 探针用：不依赖真实窗口也能验色值
+    window.__CM_DESK_TEST.cmHex6 = cmHex6;
+  }
+
   function boot() {
     cmEnsureFreshInstallNoPwd();                 // 全新安装免密，先补两个标记再走后续登录判定
     if (!gxMotionOn()) document.documentElement.classList.add('gx-motion-off');   // v1.5.0 动效降级开关（减少动态偏好 / cm_motion_off）
@@ -4383,6 +4418,7 @@
     buildSecurityCard();
     cmWatchLoginHelp();                          // v1.7.13：登录页「忘记密码 → 本机重置」入口
     cmPwdResetBanner();                          // v1.7.13：重置后 7 天提示条
+    cmTitlebarInit();                            // v1.7.21：标题栏配色跟随主题/皮肤
     if (!lsGet(LS_ONBOARD)) {
       stepWelcome();               // 首启：向导盖在最上层（含登录页之上）
     } else {

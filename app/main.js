@@ -171,6 +171,29 @@ ipcMain.handle('cm-feedback-mail', function () {
     .catch(function (e) { return { ok: false, message: String(e && e.message || e).slice(0, 140) }; });
 });
 
+/* ---------- 标题栏配色（v1.7.21） ----------
+   系统标题栏隐藏后，右上角按钮区的底色由 titleBarOverlay 决定，它不会自己跟随 CSS 变量，
+   所以页面侧把「当前主题算出来的 --bg / --text-secondary」推进来。只收 #RRGGBB，
+   别的一律拒绝——这条 IPC 不接受任意字符串，避免被页面塞进奇怪的值。 */
+ipcMain.handle('cm-titlebar-set', function (e, msg) {
+  if (!win || win.isDestroyed()) return { ok: false, why: 'no-window' };
+  const hex6 = function (v) {
+    const s = String(v || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) return '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+    return null;
+  };
+  const color = hex6(msg && msg.color);
+  const symbol = hex6(msg && msg.symbol);
+  if (!color || !symbol) return { ok: false, why: 'bad-color' };
+  try {
+    win.setTitleBarOverlay({ color: color, symbolColor: symbol, height: 64 });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, why: String(err && err.message || err).slice(0, 140) };
+  }
+});
+
 /* ---------- Pro 授权（v1.1.0）：离线 Ed25519 验签 + 设备绑定 + 双存储 ----------
    验签/激活/取码实现全部在 src/pro.core.cjs（探针共用同一实现，测的是真代码）。
    CM_PRO_PUB 上线前用 KeyGen 生成的真公钥替换；测试可用 CM_PRO_PUB_DEV 覆盖（仅非打包环境生效）。 */
@@ -261,6 +284,12 @@ function createWindow() {
     icon: path.join(__dirname, 'icon', 'icon.png'),
     backgroundColor: '#F6F2E9',
     show: false,
+    /* v1.7.21 标题栏融合：隐藏系统那条白底标题栏，改由页面顶栏自己当标题栏。
+       右上角的系统按钮（最小化/最大化/关闭）由 titleBarOverlay 绘制，它的底色在
+       渲染进程按当前主题/皮肤算出来再回传（ipc 'cm-titlebar-set'），这里只给浅色兜底，
+       免得启动瞬间闪一条深色。 */
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#F6F2E9', symbolColor: '#5C574F', height: 64 },
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
