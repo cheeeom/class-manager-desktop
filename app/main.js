@@ -162,7 +162,7 @@ function setupUpdater() {
 
 /* ---------- 反馈邮件（v1.0.11）：设置页反馈卡 → 唤起系统邮件客户端 ----------
    收件人/主题在主进程拼死，页面侧传不进任意 URL（受控桥原则）。 */
-const FEEDBACK_MAIL = '846699191@qq.com';
+const FEEDBACK_MAIL = 'chee777e@qq.com';
 ipcMain.handle('cm-feedback-mail', function () {
   const subject = encodeURIComponent('班主任工作台 · 桌面版反馈（v' + app.getVersion() + '）');
   const body = encodeURIComponent('作者您好：\n\n\n\n—— 来自班主任工作台桌面版 v' + app.getVersion() + ' / ' + process.platform);

@@ -32,6 +32,13 @@
 
   /* ---------- 工具 ---------- */
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  /* v1.7.23：统一的下线写法。用 .cm-hide（wizard.css 里 display:none !important）而不是
+     style.display='none' —— 网页版 updateSyncStatus() 等函数会在 renderSettings() 里整条回写
+     style.display，内联隐藏会被冲掉；类名 + !important 才站得住。 */
+  function cmHide(node) {
+    if (!node) return;
+    try { node.classList.add('cm-hide'); } catch (e) { node.style.display = 'none'; }
+  }
   function appFn(name) { return typeof window[name] === 'function' ? window[name] : null; }
   function userLoginPwdSet() { return !!lsGet(K_LOGIN); }
   function userAdminPwdSet() { return !!lsGet(K_ADMIN) || lsGet(USER_SET_ADMIN) === '1'; }
@@ -132,20 +139,20 @@
             isLoginPwdCard ||                        // 桌面版：改密统一走「🔐 安全（桌面版）」卡
             txt.indexOf('跨电脑使用指南') >= 0) {    // 桌面版：数据在本机，无"新设备登录"场景
           var sec = hs[i].closest('.settings-section');
-          if (sec) sec.style.display = 'none';
+          if (sec) cmHide(sec);
         }
       }
       var btns = document.querySelectorAll('button[onclick*="restoreFromCloud"]');
-      for (var j = 0; j < btns.length; j++) btns[j].style.display = 'none';
+      for (var j = 0; j < btns.length; j++) cmHide(btns[j]);
       var tks = document.querySelectorAll('button[onclick*="configSyncPwd"], button[onclick*="doPushToCloud"], button[onclick*="autoSyncFromCloud"]');
-      for (var k = 0; k < tks.length; k++) tks[k].style.display = 'none';
+      for (var k = 0; k < tks.length; k++) cmHide(tks[k]);
       /* v1.7.21 网页版 v3.10.6 把「清空数据」拆成两个入口，多出来的「💣 清空并同步所有设备」
          在桌面版是纯误导（单机、无云端可清）。按 onclick 白名单隐藏 —— 结构判据，文案怎么改都不会失配。 */
       var allDevBtns = document.querySelectorAll('button[onclick*="clearDataAllDevices"]');
-      for (var q = 0; q < allDevBtns.length; q++) allDevBtns[q].style.display = 'none';
+      for (var q = 0; q < allDevBtns.length; q++) cmHide(allDevBtns[q]);
       // 「登录密码仅限本机登录」是网页版多设备场景产物，桌面版无意义（整个区已隐藏，此处双保险）
       var chk = document.getElementById('pwdLocalOnlyChk');
-      if (chk && chk.closest('label')) chk.closest('label').style.display = 'none';
+      if (chk && chk.closest('label')) cmHide(chk.closest('label'));
       /* 危险区说明改成桌面口径。
          ⚠ 锚点绝不能用整句：v3.10.6 已把这段整段重写（原文里的「从云端恢复」会用」已不存在），
            按句子匹配会**静默失配、不报错**，桌面版就会留着「会连云端一起清空」这种假说明。
@@ -166,6 +173,35 @@
         }
       }
     } catch (e) {}
+  }
+
+  /* ---------- 1·五 学生查询端整体下线（v1.7.23） ----------
+     老板 2026-12-07：「隐藏桌面端关于学生查询端的所有按钮，等我开发完毕再上线」。
+     三层防线，任一层失配都还有下一层：
+       ① wizard.css 的 `#settingsPortal, [onclick*="ortal"]{display:none!important}`
+          —— 覆盖「按需重渲染」出来的按钮（学分银行的「📷 兑换核销」只在切到兑换商店 tab 才生成，
+             启动时压根不存在，JS 逐个点掉必然漏），且不依赖文案。
+       ② 本函数：再按 id / onclick 扫一遍并打 .cm-hide（防 CSS 被上游改选择器冲掉）。
+       ③ 函数级闸：openPortalPanel / portalPreviewOpen / openPortalRedeemModal 即便被控制台调起，
+          也只弹一句「开发中」，不会真把数据发出去。
+     上线时只需把 PORTAL_LAUNCHED 改成 true（并把 wizard.css 那条规则删掉）。 */
+  var PORTAL_LAUNCHED = false;
+  var PORTAL_SOON = '学生查询端还在开发中，下一个版本上线后会单独说明用法';
+  function stripPortalUI() {
+    if (PORTAL_LAUNCHED) return;
+    try {
+      cmHide(document.getElementById('settingsPortal'));
+      var nodes = document.querySelectorAll('[onclick*="ortal"]');
+      for (var i = 0; i < nodes.length; i++) cmHide(nodes[i]);
+    } catch (e) {}
+  }
+  function guardPortalFns() {
+    if (PORTAL_LAUNCHED) return;
+    ['openPortalPanel', 'portalPreviewOpen', 'openPortalRedeemModal'].forEach(function (name) {
+      if (typeof window[name] !== 'function') return;
+      window[name] = function () { if (window.showToast) window.showToast(PORTAL_SOON, 'info'); };
+    });
+    window.__CM_PORTAL_LAUNCHED = false;   // 探针/测试读这个，别去猜按钮在不在
   }
 
   /* ---------- 2. 清空数据 · 管理员闸 ---------- */
@@ -1412,7 +1448,7 @@
     var intro = el('div', 'cmDeskAbout');
     intro.style.cssText = 'margin:10px 0 12px;padding:10px 12px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);border-radius:10px;font-size:12.5px;color:var(--text-secondary,#5F5E5A);line-height:1.9';
     intro.innerHTML =
-      '📦 <b>桌面版 v' + D.version + ' 更新</b>：所有确认弹窗换成应用内卡片（点空白不再误关、暗色也协调）；班徽换成新标识；值日两个岗位人数可分别设；新增学习小组；学分银行可开关放宽兑换门槛；修掉每次启动重复提示「数据已重置」。<br>' +
+      '📦 <b>桌面版 v' + D.version + ' 更新</b>：设置 →「关于本系统」新增三个按钮——使用手册、隐私说明、版权声明，点开即可翻阅；学生查询端仍在开发中，入口暂时隐藏；残留的网页版专属设置项彻底清干净。<br>' +
       '🖥️ 单机版：数据仅保存在这台电脑上；' + (D.store ? '通过 Microsoft Store 安装，更新由商店自动管理。' : '自动更新——发现新版左下角弹窗询问后进行。') + '<br>' +
       '<span style="color:var(--text-muted,#8C8577)">' + COPYRIGHT + ' · 转发分享请保留开发者署名</span>';
     var rows = about.querySelectorAll(':scope > div');
@@ -1434,6 +1470,9 @@
 
     /* 反馈卡（v1.0.11）：邮件直达作者 + 点邮箱一键复制 */
     buildFeedbackRow(about);
+
+    /* 文档按钮（v1.7.23）：使用手册 / 隐私说明 / 版权声明，嵌在本卡内 */
+    buildDocsRow(about);
 
     /* 应用内更新逻辑（仅 NSIS 直装版接线；Microsoft Store 版 btn=null 跳过——更新由商店管理） */
     if (!window.__CM_UPDATER || !btn) return;
@@ -1591,7 +1630,7 @@
   }
 
   /* 反馈卡（v1.0.11；v1.2.6 独立成卡）：设置页独立 settings-section，排在「关于本系统」上方 */
-  var CM_MAIL = '846699191@qq.com';
+  var CM_MAIL = 'chee777e@qq.com';
   function cmCopyFallback(txt) {
     try {
       var ta = document.createElement('textarea');
@@ -1633,6 +1672,104 @@
     sec.querySelector('#cmFbCopy').onclick = function () { cmCopyText(CM_MAIL); };
     if (about && about.parentNode) about.parentNode.insertBefore(sec, about);   // 独立卡：排在「关于本系统」上方
     else document.body.appendChild(sec);
+  }
+
+  /* ---------- 文档面板（v1.7.23）：使用手册 / 隐私说明 / 版权声明 ----------
+     三个按钮嵌在「关于本系统」卡内；点开是全屏 iframe 面板，加载 dist/docs/*.html。
+     用独立文件而非内嵌字符串：文档自带 CSS 与暗色适配，与主界面样式完全隔离，互不污染；
+     内容随包分发（dist/docs/），离线可看，不发起任何网络请求。
+     主题：应用暗色由 html.dark 控制，未必与系统 prefers-color-scheme 一致 ——
+     所以打开时把当前主题作为 ?theme=dark|light 传给文档，避免暗色用户看到刺眼白底。 */
+  var CM_DOCS = [
+    { file: 'manual.html',    icon: '📖', label: '使用手册', title: '使用手册' },
+    { file: 'privacy.html',   icon: '🔒', label: '隐私说明', title: '隐私保护说明' },
+    { file: 'copyright.html', icon: '⚖️', label: '版权声明', title: '版权声明' }
+  ];
+
+  function cmDocOpen(doc) {
+    var prev = document.getElementById('cmDocOverlay');
+    if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+
+    var ov = el('div', 'cmDocOverlay');
+    ov.id = 'cmDocOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(20,18,14,.55);' +
+      'display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box';
+
+    var box = el('div', 'cmDocBox');
+    box.style.cssText = 'width:100%;max-width:1040px;height:100%;max-height:calc(100vh - 48px);' +
+      'display:flex;flex-direction:column;overflow:hidden;border-radius:14px;' +
+      'border:1px solid var(--border,#E6DECD);background:var(--card-bg,#FFFDF7);' +
+      'box-shadow:0 26px 64px rgba(0,0,0,.3)';
+
+    var bar = el('div', 'cmDocBar');
+    bar.style.cssText = 'flex:none;display:flex;align-items:center;gap:12px;padding:9px 14px;' +
+      'border-bottom:1px solid var(--border,#E6DECD);background:var(--row-bg,#FBF8F1)';
+
+    var tt = el('div', 'cmDocTitle', doc.icon + ' <b>' + doc.title + '</b>');
+    tt.style.cssText = 'flex:1 1 auto;min-width:0;font-size:14px;color:var(--text-primary,#2B2B33);' +
+      'overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+
+    var hint = el('span', 'cmDocHint', 'Esc 关闭');
+    hint.style.cssText = 'flex:none;font-size:12px;color:var(--text-muted,#8C8577)';
+
+    var x = el('button', 'btn btn-outline btn-sm', '✕');
+    x.type = 'button';
+    x.title = '关闭（Esc）';
+
+    var fr = document.createElement('iframe');
+    fr.className = 'cmDocFrame';
+    fr.style.cssText = 'flex:1 1 auto;width:100%;min-height:0;border:0;display:block;' +
+      'background:var(--bg,#F6F2E9)';
+    fr.setAttribute('title', doc.title);
+    fr.src = './docs/' + doc.file + '?theme=' +
+      (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+
+    bar.appendChild(tt); bar.appendChild(hint); bar.appendChild(x);
+    box.appendChild(bar); box.appendChild(fr);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+
+    var closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey, true);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape' || e.keyCode === 27) {
+        e.stopPropagation(); e.preventDefault(); close();
+      }
+    }
+    x.onclick = close;
+    ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); });
+    document.addEventListener('keydown', onKey, true);
+    try { x.focus(); } catch (e2) {}
+  }
+
+  /* 按钮嵌进「关于本系统」卡内（老板定位置：设置 → 关于本系统 → 三个按钮） */
+  function buildDocsRow(about) {
+    if (!about || document.getElementById('cmDocsRow')) return;
+    var sec = el('div', 'cmDocsRow');
+    sec.id = 'cmDocsRow';
+    sec.style.cssText = 'margin:14px 0 2px;padding:12px 0 0;border-top:1px dashed var(--border,#E6DECD)';
+
+    var head = el('div', 'cmDocsHead', '📚 <b>说明书与声明</b>');
+    head.style.cssText = 'font-size:13px;color:var(--text-secondary,#5C574F);margin-bottom:9px';
+
+    var row = el('div', 'cmDocsBtns');
+    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+    CM_DOCS.forEach(function (d) {
+      var b = el('button', 'btn btn-outline btn-sm cmDocBtn', d.icon + ' ' + d.label);
+      b.type = 'button';
+      b.setAttribute('data-doc', d.file);
+      b.onclick = function () { cmDocOpen(d); };
+      row.appendChild(b);
+    });
+
+    sec.appendChild(head);
+    sec.appendChild(row);
+    about.appendChild(sec);
   }
 
   /* ---------- Pro 授权（v1.1.0）：gate + 引导弹窗 + 激活 ----------
@@ -1967,7 +2104,7 @@
       msg.textContent = '正在向作者服务器查询你的激活码…';
       window.__CM_PRO.claim(req).then(function (r) {
         if (r && r.ok) { m.querySelector('#cmProLic').value = r.lic; m.querySelector('#cmProGo').click(); }
-        else msg.textContent = r && r.why === 'AUTO_OFF' ? '自动获取暂未开通——请把申请码发给作者（爱发电留言 / 邮箱），收到激活码贴在下方。' : '暂未查到订单：确认已付款、申请码已填进爱发电留言，几秒后可再点一次；仍未到码请联系作者（846699191@qq.com）。';
+        else msg.textContent = r && r.why === 'AUTO_OFF' ? '自动获取暂未开通——请把申请码发给作者（爱发电留言 / 邮箱），收到激活码贴在下方。' : '暂未查到订单：确认已付款、申请码已填进爱发电留言，几秒后可再点一次；仍未到码请联系作者（chee777e@qq.com）。';
       });
     };
     m.querySelector('#cmProGo').onclick = function () {
@@ -1988,7 +2125,7 @@
             if (opts.gatePage) cmPageLockClear();   // 激活成功：解除本页模糊
           });
         } else {
-          msg.textContent = '❌ ' + ((r && r.why) || '激活失败') + '（连续失败可邮件联系作者：846699191@qq.com）';
+          msg.textContent = '❌ ' + ((r && r.why) || '激活失败') + '（连续失败可邮件联系作者：chee777e@qq.com）';
         }
       });
     };
@@ -2011,7 +2148,7 @@
       '<div class="bd">' +
       '<div class="lic">' + (early ? '早鸟 №' + sn + ' · 正版授权' : '正版授权') + '</div>' +
       '<div>一次买断，全部 Pro 功能永久可用</div>' +
-      '<div class="mut">换机重置：每年 3 次免费 · 846699191@qq.com</div>' +
+      '<div class="mut">换机重置：每年 3 次免费 · chee777e@qq.com</div>' +
       '<button class="cmDesk-procard-copy" id="cmProLicCopy" title="换机/清数据后把它和新的申请码一起发给作者，即可免费重签">📋 复制激活码（换机重签用）</button>' +
       '</div>' +
       '<div class="ft"><span>' + (early ? '感谢你成为前 100 位支持者' : '感谢支持独立开发') + '</span><span class="sig">BY: chee</span></div>' +
@@ -2020,7 +2157,7 @@
     licBtn.onclick = function () {
       function send(l) {
         if (l) cmProCopy(l, function () { if (window.showToast) window.showToast('激活码已复制，连同新申请码一起发给作者即可重签', 'success'); }, function () { if (window.showToast) window.showToast('复制失败，请邮件联系作者', 'error'); });
-        else if (window.showToast) window.showToast('本机未找到激活码，请邮件联系作者：846699191@qq.com', 'error');
+        else if (window.showToast) window.showToast('本机未找到激活码，请邮件联系作者：chee777e@qq.com', 'error');
       }
       var lic = (cmProCache() || {}).lic || '';
       if (lic) send(lic);
@@ -4496,6 +4633,8 @@
     if (lsGet(CM_TOUR_FLAG) === '1') cmSampleCleanup(true);
     cmNudgeWatch();
     stripCloudUI();
+    stripPortalUI();                              // v1.7.23 学生查询端下线（含函数级闸，见 guardPortalFns）
+    guardPortalFns();
     wrapDangerousFns();
     cmProRefresh();                              // Pro 状态预热（激活缓存供 nudge/gate 判定）
     cmWrapPro('seatExportImage', '座次表导出打印');   // Pro gate（UI 不变，点击才拦）

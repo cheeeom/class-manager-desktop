@@ -74,8 +74,14 @@ const patches = [
   ['<div id="eolBanner" role="note" aria-label="网页版停止更新公告"><span>📢 网页版已停止更新</span><span class="eol-long">，新功能与维护请改用桌面版（数据完全兼容）</span><a href="https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe" target="_blank" rel="noopener">⬇️ 免费下载桌面版</a></div>\n<script data-eol>if(window.__CM_DESKTOP){var __eolB=document.getElementById(\'eolBanner\');if(__eolB&&__eolB.parentNode)__eolB.parentNode.removeChild(__eolB);}</script>\n', '', 0, '摘停更横幅标记'],
   ['仅<b>班长、副班长、纪律委员</b>三人可进入班委协作（v3.0.0）。<b>首页</b>只看课表、班级人数与今日实到（v3.2.0）；请假页只读（看人数与姓名，不可登记）；<b>学分页</b>只能加分扣分（留痕署名），只能看见并撤销<b>本次自己的操作记录</b>，月度加分/按寝室加减分不可用；<b>荣誉墙</b>只可查看；<b>公示页</b>不显示最低分；无待办模块。关闭扣分后班委只能加分，减分统一由你操作。',
    '仅<b>班长、副班长、纪律委员</b>三名学生可进入班委协作（在「📱 班委协作」里给学生打上对应职位标签即可）。<b>首页</b>只展示课表、班级人数与今日实到；请假页只读（可看人数与姓名，登记 / 续假 / 销假 / 删除均不可用）；<b>学分页</b>可加分扣分并留痕署名，只能看见并撤销<b>本次自己会话里的操作</b>，月度加分与按寝室加减分不可用；<b>荣誉墙</b>只可查看；<b>公示页</b>不显示最低分；无待办模块。关闭上方「允许班委扣分」后，班委只能加分，减分统一由班主任操作。', 1, '班委协作说明'],
-  ['<script src="./cmgx.js"></script>', '', 1, '摘cmgx标签（桌面用自带引擎，防双挂载）'],
-  ['\n</body>', '\n<link rel="stylesheet" href="./wizard.css">\n<script src="./gx-icons.js"></script>\n<script src="./app.patch.js"></script>\n</body>', 1, '注入桌面层（摘 cmgx 后唯一）']
+  /* v1.7.23 跟老板「学生查询端整体下线」：入口全藏了，这三句仍然指着「去学生查询端发布」的旧文案
+     就成了死引用（点了没入口、照着找找不到）。桌面版改口径为「开发中」，不改功能码。 */
+  ['改完请到「🔑 学生查询端」重新发布（发布包按学号索引）；学生查询码不变。',
+   '学号改完即时生效；学生查询端还在开发中（暂未上线），上线后会按新学号自动同步。', 1, '学号提示去学生端'],
+  ['（码值不变）\\n· 改完需到「学生查询端」重新发布', '（码值不变）', 1, '批量配学号确认去学生端'],
+  ['。请重新发布学生查询端', '。', 1, '学号更新toast去学生端'],
+  ['孤儿引用、请假超时、查询码冲突（只读不改）', '孤儿引用、请假超时（只读不改）', 1, '数据体检说明去查询码'],
+  ['<script src="./cmgx.js"></script>', '', 1, '摘cmgx标签（桌面用自带引擎，防双挂载）'],  ['\n</body>', '\n<link rel="stylesheet" href="./wizard.css">\n<script src="./gx-icons.js"></script>\n<script src="./app.patch.js"></script>\n</body>', 1, '注入桌面层（摘 cmgx 后唯一）']
 ];
 for (const [oldS, newS, cnt, tag] of patches) {
   const n = html.split(oldS).length - 1;
@@ -114,6 +120,15 @@ for (const f of ['pdf.min.js', 'pdf.worker.min.js']) {
   const p = path.join(ROOT, f);
   if (fs.existsSync(p)) fs.copyFileSync(p, path.join(dist, f));
 }
+/* 三份文档（v1.7.23）：使用手册 / 隐私说明 / 版权声明 —— 独立 HTML 随包分发到 dist/docs/，
+   应用内由「设置 → 关于本系统」三个按钮以 iframe 全屏面板打开。
+   用独立文件而不内嵌字符串，是为了让文档自带 CSS 与暗色适配、且与主界面样式互不污染。 */
+fs.mkdirSync(path.join(dist, 'docs'), { recursive: true });
+for (const f of ['manual.html', 'privacy.html', 'copyright.html']) {
+  const p = path.join(HERE, '..', '_DOC', f);
+  if (!fs.existsSync(p)) die('缺 _DOC/' + f + ' —— 三份文档是发版必需项，先补文档再构建');
+  fs.copyFileSync(p, path.join(dist, 'docs', f));
+}
 log('✓ dist 就绪: ' + dist);
 
 /* ---------- 3. dist 标记断言 ---------- */
@@ -134,6 +149,13 @@ if (!fs.existsSync(path.join(dist, 'echarts.min.js'))) die('dist 缺 echarts.min
 if (!fs.existsSync(path.join(dist, 'portal', 'index.html'))) die('dist 缺 portal/index.html（学生查询端）');
 if (!fs.existsSync(path.join(dist, 'portal', 'qrcode.js'))) die('dist 缺 portal/qrcode.js（二维码卡）');
 if (!fs.existsSync(path.join(dist, 'jsqr.min.js'))) die('dist 缺 jsqr.min.js（核销扫码）');
+/* v1.7.23：三份文档必须在包里（关于卡三个按钮点开即用，缺了就是死按钮） */
+for (const f of ['manual.html', 'privacy.html', 'copyright.html']) {
+  const p = path.join(dist, 'docs', f);
+  if (!fs.existsSync(p)) die('dist/docs 缺 ' + f + '（关于卡文档按钮会点空）');
+  if (fs.statSync(p).size < 3000) die('dist/docs/' + f + ' 只有 ' + fs.statSync(p).size + ' 字节，疑似空文档');
+}
+log('✓ dist/docs 三份文档就位');
 /* 只禁「真实脚本引用」：v3.9.7 起基线注释里有「分析面板（cmgx.js 的…）」这类口径说明，
    全文 /cmgx\.js/ 会把注释也判成引用，构建假失败。断言改成精确匹配 <script src>，强度不降。 */
 if (/<script[^>]+src=["'][^"']*cmgx\.js/.test(distHtml)) die('dist 仍引用 cmgx.js（桌面用自带引擎，须摘除防双挂载）');

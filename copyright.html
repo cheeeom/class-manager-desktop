@@ -1,0 +1,155 @@
+<!-- 本文件与 app 内「设置 → 关于本系统」对应文档同源（_DOC/copyright.html）。
+     改一处必须同步另一处，否则两端口径会漂。 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>版权声明 · 班主任工作台</title>
+<style>
+  :root{
+    --bg:#F6F2E9; --card:#FFFDF7; --ink:#2B2B33; --text2:#5C574F; --muted:#8C8577;
+    --border:#E6DECD; --primary:#A63A2B; --soft:rgba(166,58,43,.06); --row:#FBF8F1;
+    --ok:#2F7D32; --no:#B33A2B;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1C1A16; --card:#23201A; --ink:#EDE8DE; --text2:#B9B2A5; --muted:#8C8577;
+           --border:#3A352C; --primary:#E0725F; --soft:rgba(224,114,95,.09); --row:#2A261F;
+           --ok:#7FB884; --no:#E0725F; }
+  }
+  /* 应用内主题（桌面版）：暗色由 html.dark 强制，亮色由 html.force-light 强制 ——
+     两者特异性都高于 :root，能压住上面的系统媒体查询。落地页无 ?theme 参数则不生效。 */
+  html.dark{--bg:#1C1A16; --card:#23201A; --ink:#EDE8DE; --text2:#B9B2A5; --muted:#8C8577;
+           --border:#3A352C; --primary:#E0725F; --soft:rgba(224,114,95,.09); --row:#2A261F;
+           --ok:#7FB884; --no:#E0725F;}
+  html.force-light{--bg:#F6F2E9; --card:#FFFDF7; --ink:#2B2B33; --text2:#5C574F; --muted:#8C8577;
+    --border:#E6DECD; --primary:#A63A2B; --soft:rgba(166,58,43,.06); --row:#FBF8F1;
+    --ok:#2F7D32; --no:#B33A2B;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:'Segoe UI','Microsoft YaHei',system-ui,sans-serif;
+       font-size:14.5px;line-height:1.95;padding:36px 18px 70px;-webkit-font-smoothing:antialiased}
+  main{max-width:800px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:40px 46px 48px}
+  h1{font-family:'Noto Serif SC','SimSun',serif;font-size:26px;margin-bottom:6px;letter-spacing:.5px}
+  .sub{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+  .ver{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);
+       border:1px solid var(--border);border-radius:999px;padding:3px 12px;margin-bottom:24px}
+  h2{font-family:'Noto Serif SC','SimSun',serif;font-size:18px;margin:34px 0 10px;padding-bottom:7px;
+     border-bottom:1px solid var(--border);color:var(--primary);letter-spacing:.3px}
+  h3{font-size:14.5px;margin:20px 0 6px}
+  p{margin-bottom:10px;color:var(--text2)}
+  ul,ol{margin:8px 0 12px 20px;color:var(--text2)}
+  li{margin-bottom:6px}
+  b,strong{color:var(--ink);font-weight:600}
+  .seal{display:inline-block;width:11px;height:11px;background:var(--primary);border-radius:2.5px;
+        transform:rotate(45deg);margin-right:10px;vertical-align:1px}
+  .key{background:var(--soft);border:1px solid var(--border);border-left:3px solid var(--primary);
+       border-radius:0 10px 10px 0;padding:16px 20px;margin:18px 0}
+  .key p{color:var(--ink);font-size:15px;margin:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 18px}
+  .col{border:1px solid var(--border);border-radius:12px;padding:14px 16px;background:var(--row)}
+  .col h4{font-size:13px;letter-spacing:.5px;margin-bottom:8px}
+  .col.yes h4{color:var(--ok)} .col.no h4{color:var(--no)}
+  .col ul{margin:0 0 0 18px;font-size:13px}
+  .col li{margin-bottom:5px}
+  .note{font-size:12.5px;color:var(--muted);border-top:1px dashed var(--border);padding-top:10px;margin-top:14px}
+  .ft{margin-top:38px;padding-top:16px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);text-align:center}
+  a{color:var(--primary)}
+  @media (max-width:640px){
+    main{padding:26px 20px 34px} h1{font-size:22px} body{font-size:14px}
+    .two{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<main>
+<h1><span class="seal"></span>版权声明</h1>
+<div class="sub">chee 教育工具软件许可协议（保留所有权利 · 非商业使用许可）</div>
+<div class="ver">协议版本 1.0 · 生效日期 2026-11-13</div>
+
+<div class="key">
+<p><b>可以免费用，可以自由转发原版；但不能拿去卖钱，不能改名换皮冒充原创，不能删掉作者的名字。</b></p>
+</div>
+
+<h2>一、软件归谁</h2>
+<p>本软件及其全部源代码、文档、图标、界面设计、文案与数据结构，著作权<b>全部归作者 chee 所有</b>。</p>
+<p><b>本软件不是开源软件。</b>除本协议明确写出的授权外，作者保留一切未明示授予的权利。想用协议没写到的权利，得先取得书面许可。</p>
+<p>适用软件：班主任工作台（class-manager）及其桌面版、便携版与后续衍生产品。</p>
+
+<h2>二、你可以做什么</h2>
+<div class="two">
+  <div class="col yes">
+    <h4>✓ 允许</h4>
+    <ul>
+      <li>下载、安装、运行，用于个人学习、日常教学、班级管理</li>
+      <li>在你自己任教的班级、学校等<b>非营利</b>教育场景使用</li>
+      <li>在同事之间内部推荐</li>
+      <li>为个人使用而修改代码或数据（<b>改完只能自己用</b>）</li>
+      <li>把<b>未经修改的完整原版</b>转发给别人（条件见第四节）</li>
+    </ul>
+  </div>
+  <div class="col no">
+    <h4>✗ 禁止</h4>
+    <ul>
+      <li>销售、出租、收费下载、收费服务、付费培训</li>
+      <li>有偿代装、捆绑销售，或作为付费产品的一部分</li>
+      <li>删除、遮挡、篡改版权声明与作者署名</li>
+      <li>改名换皮后以其他名义发布（会被认成你的原创）</li>
+      <li>把修改版对外分发、公开发布、提供给第三方</li>
+      <li>以作者名义作出承诺、发布版本或提供技术支持</li>
+    </ul>
+  </div>
+</div>
+
+<h3>关于「修改」这条线</h3>
+<p>你把界面改了、功能增删了、换成自己的题库——<b>自己用完全没问题</b>。但改完的版本<b>不能给别人</b>，无论免费还是有偿。想分享给别人，只能分享原版。</p>
+
+<h2>三、转发原版的五个条件</h2>
+<p>同事想要，你直接把安装包给他——可以，但要同时满足这五条：</p>
+<ol>
+  <li><b>保持完整</b>——不删减、不拆分、不替换任何文件，不夹带额外程序或广告</li>
+  <li><b>完整保留</b>——协议文件、版权声明、作者署名原样保留，一个都不能删</li>
+  <li><b>明确告知</b>——告诉对方这个协议的存在和它的约束，别瞒着</li>
+  <li><b>不收任何费用</b>——「打包费」「搬运费」「整理费」「技术服务费」「资源费」都不行，也不能换取任何好处</li>
+  <li><b>不附加条款</b>——不加跟本协议冲突或更严格的额外限制</li>
+</ol>
+
+<h2>四、协议什么时候失效</h2>
+<p>违反本协议任一条款，授予你的全部权利<b>即刻自动终止</b>，不需要作者先通知你。终止后应立即停止使用并删除所有副本。</p>
+<p>作者保留追究法律责任的权利，包括要求停止侵权、消除影响、赔偿损失。</p>
+
+<h2>五、免责声明</h2>
+<p>本软件按「<b>现状</b>」提供，不附带任何明示或默示的担保（包括适销性、特定用途适用性、无病毒、不侵权）。</p>
+<p>因使用或无法使用本软件而产生的任何直接、间接、偶然、特殊或后果性损害，作者不承担责任——包括但不限于<b>数据丢失、成绩核算差错、管理决策失误、教学事故</b>或第三方索赔。</p>
+
+<div class="key">
+<p><b>【请务必记住】</b>数据保存在你本机的文件夹里，<b>请自行定期导出备份</b>。因未备份、误删、设备损坏、系统重装等原因造成的数据丢失，作者不承担责任——不是推脱，是作者确实拿不到你的数据，也没有副本。</p>
+</div>
+
+<h2>六、其他</h2>
+<ol>
+  <li>本协议适用<b>中华人民共和国法律</b>。</li>
+  <li>任一条款被认定无效，不影响其余条款的效力。</li>
+  <li>作者可在后续版本中更新本协议，新版本随软件发布之日起生效；你继续使用新版本，即视为接受。</li>
+  <li>需要<b>商业授权、机构采购授权</b>，或有本协议未涵盖的用途，请联系作者另行取得书面许可。</li>
+</ol>
+
+<h2>七、联系作者</h2>
+<p>邮箱：<a href="mailto:chee777e@qq.com">chee777e@qq.com</a></p>
+<p class="note">本页是面向使用者的简明说明，完整法律文本见随软件附带的 <b>LICENSE</b> 文件。两者表述若有出入，以 LICENSE 原文为准。</p>
+
+<div class="ft">
+  版权所有 © 2026 chee。保留所有权利。<br>
+  转发分享请完整保留作者署名与本声明。 &nbsp;·&nbsp; <a href="https://cheeeom.github.io/class-manager-desktop/">返回官网</a>
+</div>
+</main>
+<script>
+/* 桌面版应用内主题：桌面版的暗色由 html.dark 控制，未必与系统 prefers-color-scheme 一致，
+   所以打开面板时由外层传 ?theme=dark|light 强制指定，避免暗色用户看到刺眼白底。 */
+(function () {
+  var m = (location.search.match(/[?&]theme=(dark|light)/) || [])[1];
+  if (m === 'dark') document.documentElement.className = 'dark';
+  else if (m === 'light') document.documentElement.className = 'force-light';
+})();
+</script>
+</body>
+</html>

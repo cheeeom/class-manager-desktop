@@ -582,3 +582,17 @@ html.gx-motion-off .cm-rise{
     transform:none!important;opacity:1!important;
   }
 }
+
+/* ==================== v1.7.23 桌面版隐藏区 ==================== */
+/* .cm-hide：桌面层统一的下线标记。**必须用 !important 类，不能用 style.display='none'** ——
+   网页版 updateSyncStatus() 这类函数会在每次 renderSettings() 里回写 style.display，
+   内联隐藏会被它整条冲掉（v1.7.22 之前的裁剪就有这个隐患）。
+   加了这条之后，任何「先隐藏、后被渲染回写」的元素都站得住。 */
+.cm-hide{ display:none !important; }
+
+/* 🔑 学生查询端整体下线（老板 2026-12-07：等他开发完再上线）。
+   用属性选择器而不是 JS 逐个点掉按钮，是因为「📷 兑换核销」这类按钮是**按需重渲染**出来的
+   （切到学分银行·兑换商店 tab 才生成），JS 只在启动跑一次必然漏。
+   CSS 规则对后插入的节点同样生效，且只认 onclick 里的 portal 字样 —— 不依赖文案，按钮改名/换图标都不会失配。 */
+#settingsPortal,
+[onclick*="ortal"]{ display:none !important; }

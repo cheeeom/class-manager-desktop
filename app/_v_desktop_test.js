@@ -253,7 +253,7 @@ t('⑥应用内更新：发布配置与页面接线', () => {
 
 t('③g 注入层契约：反馈卡邮件直达（v1.0.11）', () => {
   const p = fs.readFileSync(path.join(HERE, 'src', 'app.patch.js'), 'utf8');
-  has(p, '846699191@qq.com', '作者邮箱');
+  has(p, 'chee777e@qq.com', '作者邮箱');
   has(p, 'buildFeedbackRow(about);', '关于卡接线（enhanceAbout 内调用）');
   has(p, "document.querySelector('.cmDeskFeedback')", '反馈卡幂等护栏（v1.2.6 独立成卡，文档级查重）');
   has(p, 'about.parentNode.insertBefore(sec, about);   // 独立卡：排在「关于本系统」上方', '反馈卡独立成卡置于关于卡上方（v1.2.6 老板拍板）');
@@ -292,7 +292,7 @@ t('⑦ 注入层契约：Pro 买断体系（v1.1.0）', () => {
   has(p, 'afdian.com/item/', '爱发电商品页购买入口（afdian.com 新域名）');
   has(p, "id=\"cmProClaim\"", '「我已付款自动取码」按钮');
   has(p, "id=\"cmProGo\"", '手动贴码激活');
-  has(p, '846699191@qq.com', '失败兜底联系邮箱');
+  has(p, 'chee777e@qq.com', '失败兜底联系邮箱');
   // 激活后状态切换
   has(p, 'function buildProActiveCard', '「Pro 已激活」卡（D1=A）');
   has(p, 'if (cmProActive()) return;   // 已买断：不再弹赞赏提醒（D 批复）', '买断后赞赏满天弹窗停发');
@@ -721,6 +721,106 @@ t('⑳ v1.5.0 动效系统', function () {
   has(css, 'html.gx-motion-off', '用户关闭降级规则');
   has(css, '@media (prefers-reduced-motion: reduce)', '系统偏好降级规则');
   ok(css.indexOf('animation:none!important') >= 0, '降级时动画全关');
+});
+
+t('㉛ 文档面板：使用手册 / 隐私说明 / 版权声明（v1.7.23）', () => {
+  const p = fs.readFileSync(path.join(HERE, 'src', 'app.patch.js'), 'utf8');
+  const build = fs.readFileSync(path.join(HERE, 'build.js'), 'utf8');
+
+  // 接线：三个按钮嵌在关于卡内部，点开是全屏 iframe 面板
+  has(p, 'function buildDocsRow', '文档行构造函数');
+  has(p, 'function cmDocOpen', '全屏文档面板');
+  has(p, 'buildDocsRow(about);', '关于卡内接线');
+  has(p, 'about.appendChild(sec);', '文档行挂在关于卡内部（老板定位置，不是独立卡）');
+  has(p, "'manual.html'", '使用手册条目');
+  has(p, "'privacy.html'", '隐私说明条目');
+  has(p, "'copyright.html'", '版权声明条目');
+  // 主题跟随：应用暗色是 html.dark，未必等于系统 prefers —— 必须显式把主题传进 iframe
+  has(p, "?theme=", 'iframe 带主题参数');
+  has(p, "classList.contains('dark') ? 'dark' : 'light'", '按应用实际主题取值');
+  has(p, "e.key === 'Escape'", 'Esc 关闭');
+  has(p, 'e.target === ov', '点遮罩关闭');
+
+  // 构建：文档随包分发，缺文档即构建失败（防「按钮点开一片空白」）
+  has(build, '_DOC', '构建读 _DOC 源目录');
+  has(build, "dist/docs", '文档进 dist/docs');
+  has(build, "dist/docs 缺 ", '缺文档即 die（死按钮护栏）');
+
+  // 三份文档的内容口径（老板 2026-12-07 审定）
+  const docDir = path.join(HERE, '..', '_DOC');
+  const DOCS = [['manual', 'manual.html'], ['privacy', 'privacy.html'], ['copyright', 'copyright.html']];
+  const docSrc = {};
+  DOCS.forEach(([k, f]) => {
+    const s = fs.readFileSync(path.join(docDir, f), 'utf8');
+    docSrc[k] = s;
+    if (/网页版/.test(s)) throw new Error(k + ' 出现「网页版」字样（违反对外口径）');
+    if (s.indexOf('846699191') >= 0) throw new Error(k + ' 仍是旧邮箱，未统一');
+    has(s, 'chee777e@qq.com', k + ' 统一邮箱');
+    has(s, 'html.dark{', k + ' 支持应用内强制暗色');
+    has(s, '[?&]theme=(dark|light)', k + ' 读 iframe 主题参数');
+  });
+  const manual = docSrc.manual, privacy = docSrc.privacy;
+
+  // 隐私说明按国家规定写（法定要素齐备）
+  has(privacy, '个人信息保护法', '引《个人信息保护法》');
+  has(privacy, '网络安全法', '引《网络安全法》');
+  has(privacy, '数据安全法', '引《数据安全法》');
+  has(privacy, '儿童个人信息网络保护规定', '引《儿童个人信息网络保护规定》');
+  has(privacy, '个人信息处理者', '交代处理者与工具提供者的责任划分');
+  has(privacy, '敏感个人信息', '标注敏感个人信息');
+  has(privacy, '保存期限', '交代保存期限');
+  has(privacy, '不向境外提供', '声明不出境');
+  has(privacy, '投诉', '给出投诉举报渠道');
+  // 老板 2026-12-07：取码链路是自己的用处，不向用户交代
+  notHas(privacy, '爱发电', '隐私说明不出现爱发电');
+  notHas(privacy, '腾讯云函数', '隐私说明不出现云函数');
+  notHas(privacy, '自动取码', '隐私说明不出现「自动取码」这一项');
+
+  // 未上线功能的统一口径
+  has(manual, '待上线', '学生查询端标注待上线');
+  has(manual, '开发中', '云同步标注开发中');
+  notHas(manual, 'Git 云同步', '不再把云同步讲成可用功能');
+
+  // 邮箱单一来源：界面与主进程收件人都用统一邮箱
+  has(p, "var CM_MAIL = 'chee777e@qq.com';", '界面邮箱唯一来源');
+  has(fs.readFileSync(path.join(HERE, 'main.js'), 'utf8'),
+      "const FEEDBACK_MAIL = 'chee777e@qq.com';", '主进程收件人同步统一');
+});
+
+t('㉜ 学生查询端下线 + 网页版专属设置卡裁剪（v1.7.23）', () => {
+  const p = fs.readFileSync(path.join(HERE, 'src', 'app.patch.js'), 'utf8');
+  const css = fs.readFileSync(path.join(HERE, 'src', 'wizard.css'), 'utf8');
+  const bjs = fs.readFileSync(path.join(HERE, 'build.js'), 'utf8');
+  const distCss = fs.readFileSync(path.join(HERE, 'dist', 'wizard.css'), 'utf8');
+
+  // 老板 2026-12-07：学生查询端「开发完再上线」，桌面端入口一个都不许露
+  has(p, 'var PORTAL_LAUNCHED = false;', '学生查询端总开关（默认关）');
+  has(p, 'function stripPortalUI', '整卡 / 按 onclick 扫一遍下线');
+  has(p, 'function guardPortalFns', '函数级闸（曲线调用也只出 toast）');
+  has(p, "'openPortalPanel', 'portalPreviewOpen', 'openPortalRedeemModal'", '三个入口函数都套上');
+  has(p, '__CM_PORTAL_LAUNCHED = false', '对外信号（探针/测试不靠猜）');
+  const bootTail = p.slice(p.indexOf('function boot()'), p.indexOf('function boot()') + 4000);
+  ok(bootTail.indexOf('stripPortalUI();') >= 0 && bootTail.indexOf('guardPortalFns();') >= 0,
+     'boot() 里两个都调了（漏一个就等于没下线）');
+
+  // 隐藏必须走 .cm-hide（!important 类），不许再用内联 style.display
+  has(css, '.cm-hide{ display:none !important; }', '.cm-hide 用 !important');
+  has(css, '#settingsPortal,', '设置页学生查询端整卡被选择器覆盖');
+  has(css, '[onclick*="ortal"]', '按 onclick 命中（覆盖按需重渲染出来的按钮）');
+  has(distCss, '[onclick*="ortal"]', '产物里的样式表也带这条（构建复制到位）');
+  notHas(p, "sec.style.display = 'none'", '裁剪不再用内联隐藏（会被 renderSettings 回写冲掉）');
+  has(p, 'function cmHide', '统一的 cmHide 写法');
+
+  // 基线里那些「去学生查询端发布」的死引用，桌面版已改口径
+  has(bjs, '学号提示去学生端', '学号提示补丁');
+  has(bjs, '批量配学号确认去学生端', '批量配学号确认补丁');
+  has(bjs, '学号更新toast去学生端', '学号更新 toast 补丁');
+  has(bjs, '数据体检说明去查询码', '数据体检说明补丁');
+  const distHtml = fs.readFileSync(path.join(HERE, 'dist', 'index.html'), 'utf8');
+  notHas(distHtml, '改完请到「🔑 学生查询端」重新发布', '产物里已无「去学生查询端发布」死引用');
+  notHas(distHtml, '请重新发布学生查询端', '产物里已无该 toast 尾巴');
+  has(distHtml, 'onclick="openPortalRedeemModal()"', '按钮只藏不删（上线时揭一层 CSS 即可）');
+  has(distHtml, 'id="settingsPortal"', '设置卡节点保留');
 });
 
 console.log(`结果：${pass} 通过，${fail} 失败`);
