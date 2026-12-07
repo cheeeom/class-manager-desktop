@@ -266,6 +266,138 @@
     if (input) { input.focus(); input.addEventListener('keydown', function (e) { if (e.key === 'Enter') ok.click(); }); }
   }
 
+  /* ---------- 3b. 应用内确认卡（v1.7.22，替代 window.confirm） ----------
+     Electron 里的 window.confirm 是 Windows 系统消息框：白底、系统字体、按钮也是系统样式，
+     跟应用毫无关系。老板 2026-12-03：「清空座位的时候会出现那种弹窗」。
+     这里做成 Promise 版卡片，视觉走本次统一后的弹层基线
+     （--cm-mask / --cm-card-radius / --cm-card-shadow），暗色自动跟随。
+     ⚠️ 文案一律 textContent，绝不用 el() 的第三参（那是 innerHTML）——
+        confirm 文案里经常拼学生姓名、商品名，走 HTML 就是注入面。 */
+  function cmDeskAsk(opt) {
+    if (typeof opt === 'string') opt = { text: opt };
+    return new Promise(function (resolve) {
+      var mask = el('div', 'cmDesk-modal-overlay');
+      var card = el('div', 'cmDesk-modal cmDesk-ask-card');
+      card.appendChild(el('div', 'cmDesk-ask-title', opt.title || '请确认'));
+      var body = el('div', 'cmDesk-ask-text');
+      body.textContent = String(opt.text == null ? '' : opt.text);
+      card.appendChild(body);
+      var row = el('div', 'cmDesk-ask-row');
+      var cancel = el('button', 'btn btn-outline', '取消');
+      var ok = el('button', 'btn btn-primary', opt.okText || '确定');
+      cancel.type = 'button'; ok.type = 'button';
+      row.appendChild(cancel); row.appendChild(ok);
+      card.appendChild(row);
+      mask.appendChild(card);
+      document.body.appendChild(mask);
+
+      var settled = false;
+      function finish(v) {
+        if (settled) return;
+        settled = true;
+        resolve(v);
+        gxCloseMask(mask);
+      }
+      cancel.onclick = function () { finish(false); };
+      ok.onclick = function () { finish(true); };
+      mask.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        else if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      });
+      setTimeout(function () { try { ok.focus(); } catch (e) {} }, 30);
+    });
+  }
+
+  /* 把「函数开头 if(!confirm(...)) return;」这类同步动作，改造成「先弹卡片、确认后再执行」。
+     做法（探针法）：先用一个「只记录、一律返回 false」的 confirm 空跑一遍 —— 原函数在确认点
+     提前退出，不产生任何后续副作用，借此拿到文案；用户点确认后，再用「一律返回 true」重跑一次
+     真正执行。好处是业务逻辑一行都不用抄，主应用改了它也自动跟着改，不会漂移。
+     ⚠️ 只适用于同时满足三条的函数：confirm 在一切副作用之前、调用方不用返回值（按钮 onclick）、
+        函数内只有一道 confirm。有返回值 / 多道 confirm 的不许用本包装器。 */
+  function cmDeskConfirmWrap(name, opt) {
+    opt = opt || {};
+    var orig = window[name];
+    if (typeof orig !== 'function' || orig.__cmDeskConfirm) return false;
+    var wrapped = function () {
+      var self = this, args = arguments, got = null;
+      var real = window.confirm;
+      window.confirm = function (m) { if (got === null) got = String(m == null ? '' : m); return false; };
+      try { orig.apply(self, args); } catch (e) {}
+      finally { window.confirm = real; }
+      if (got === null) return undefined;                 // 本次没走到确认 ⇒ 什么都不做
+      cmDeskAsk({ title: opt.title || '请确认', text: got, okText: opt.okText })
+        .then(function (ok) {
+          if (!ok) return;
+          var r2 = window.confirm;
+          window.confirm = function () { return true; };
+          try { orig.apply(self, args); } catch (e) { try { console.error(e); } catch (e2) {} }
+          finally { window.confirm = r2; }
+        });
+      return undefined;
+    };
+    wrapped.__cmDeskConfirm = true;
+    window[name] = wrapped;
+    return true;
+  }
+
+  /* 把函数里任意位置的 confirm 原地改造成「应用内确认卡」（v1.7.22）
+     包装器 cmDeskConfirmWrap 只能处理「confirm 就在函数第一行」的情况；实际全应用 52 个函数里
+     大部分 confirm 前面还有取值与守卫，甚至有两道确认，包装器套上去会让空跑那一遍真的执行。
+     这里换一种：把原函数源码读出来，把 confirm( 就地换成 (await 应用内确认卡(，再补一个 async
+     重新构造 —— 业务逻辑一个字不动，主应用以后改也自动跟（每次启动都从最新源码重建）。
+     三重护栏，任何一条不满足都保留原函数，绝不半死不活：
+       ① 只认标准 function 声明（箭头 / 方法简写直接跳过）
+       ② confirm 落在内层函数体里的跳过（await 出现在非 async 回调里是语法错误 ——
+          例如 catDeleteDir 的 confirm 在 forEach 回调里）
+       ③ 构造失败一律回退原函数，只打一条 warn
+     ⚠️ 函数会变成 async ⇒ 调用方若依赖返回值会拿到 Promise。所以本函数只用于「返回值无实义」
+        的动作函数（审计过 returns 列表）。有返回值的函数（如 cbStoreSeedFill 返回 0/1）不许用。 */
+  function cmDeskNestedConfirm(src) {
+    // 方向是 fail-safe：字符串里的 { 会造成误判「有嵌套」→ 跳过该函数，宁可少改也不改坏
+    var poses = [], re = /\bfunction\b/g, m;
+    while ((m = re.exec(src))) poses.push(m.index);
+    if (poses.length < 2) return false;
+    for (var i = 1; i < poses.length; i++) {
+      var b = src.indexOf('{', poses[i]);
+      if (b < 0) continue;
+      var depth = 0, end = -1;
+      for (var k = b; k < src.length; k++) {
+        var ch = src.charAt(k);
+        if (ch === '{') depth++;
+        else if (ch === '}') { depth--; if (depth === 0) { end = k; break; } }
+      }
+      if (end < 0) continue;
+      if (/\bconfirm\s*\(/.test(src.slice(b, end))) return true;
+    }
+    return false;
+  }
+
+  function cmDeskAsyncify(name) {
+    var orig = window[name];
+    if (typeof orig !== 'function' || orig.__cmDeskAsync) return false;
+    var src;
+    try { src = Function.prototype.toString.call(orig); } catch (e) { return false; }
+    if (!/^function\b/.test(src)) return false;
+    if (!/\bconfirm\s*\(/.test(src)) return false;
+    if (cmDeskNestedConfirm(src)) return false;
+    /* ⚠️ 只到 await 为止，不要再外面套一层括号：confirm(x) → await __CM_DESK_ASK(x)，
+       括号数一一对应；多套一层 `(` 会少一个右括号，整个函数 SyntaxError（实测踩过）。 */
+    var patched = src.replace(/\bconfirm\s*\(/g, 'await window.__CM_DESK_ASK(');
+    var fn = null;
+    try {
+      window.__CM_DESK_ASK = cmDeskAsk;
+      fn = (0, eval)('(' + patched.replace(/^function/, 'async function') + ')');
+    } catch (e) {
+      try { console.warn('[cmDesk] asyncify 回退（保留原函数）:', name, e && e.message); } catch (e2) {}
+      return false;
+    }
+    if (typeof fn !== 'function') return false;
+    fn.__cmDeskAsync = true;
+    fn.__cmDeskOrig = orig;
+    window[name] = fn;
+    return true;
+  }
+
   /* ---------- 4. 首启向导 ---------- */
   var wizState = { step: 0, loginP1: '', loginP2: '', adminP1: '', adminP2: '', loginSkip: false, adminSkip: false, imported: false };
 
@@ -1280,7 +1412,7 @@
     var intro = el('div', 'cmDeskAbout');
     intro.style.cssText = 'margin:10px 0 12px;padding:10px 12px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);border-radius:10px;font-size:12.5px;color:var(--text-secondary,#5F5E5A);line-height:1.9';
     intro.innerHTML =
-      '📦 <b>桌面版 v' + D.version + ' 更新</b>：班委岗位想删就删（自带 8 个也能删、可恢复，改过的名字职责颜色保留）；顶栏与窗口融为一体，弹窗统一成一套；清空入口收进密码闸。<br>' +
+      '📦 <b>桌面版 v' + D.version + ' 更新</b>：所有确认弹窗换成应用内卡片（点空白不再误关、暗色也协调）；班徽换成新标识；值日两个岗位人数可分别设；新增学习小组；学分银行可开关放宽兑换门槛；修掉每次启动重复提示「数据已重置」。<br>' +
       '🖥️ 单机版：数据仅保存在这台电脑上；' + (D.store ? '通过 Microsoft Store 安装，更新由商店自动管理。' : '自动更新——发现新版左下角弹窗询问后进行。') + '<br>' +
       '<span style="color:var(--text-muted,#8C8577)">' + COPYRIGHT + ' · 转发分享请保留开发者署名</span>';
     var rows = about.querySelectorAll(':scope > div');
@@ -4419,6 +4551,34 @@
     cmWatchLoginHelp();                          // v1.7.13：登录页「忘记密码 → 本机重置」入口
     cmPwdResetBanner();                          // v1.7.13：重置后 7 天提示条
     cmTitlebarInit();                            // v1.7.21：标题栏配色跟随主题/皮肤
+    cmDeskConfirmWrap('clearSeating', { title: '清空座位', okText: '清空' });
+                                                 // v1.7.22：原生 confirm → 应用内确认卡
+                                                 // （confirm 是函数第一行，无副作用在前；按钮直接调用不取返回值）
+
+    /* v1.7.22：其余「confirm 不在第一行 / 前面有取值与守卫」的入口，统一做 async 化改造。
+       名单只收审计过「返回值无实义」的动作函数（有返回值的如 cbStoreSeedFill 会返回 0/1、
+       cbUseVoucherUI 返回 true/false，async 化后调用方拿到 Promise 恒真，会出逻辑错误，故不收）。
+       catDeleteDir 的 confirm 在 forEach 回调里，会被嵌套检测自动跳过（保持原样，见遗留清单）。
+       ⚠️ askResetReasonCatalog 是双确认，改造后会连弹两张卡（不是系统框，但仍是两次）；
+          下次可以合并成一张。 */
+    ['configSyncPwdApply', 'cbDeleteItemUI', 'applyBulkSids', 'removeClassAvatar', 'deleteScheduleImage',
+     'tsClearSchedule', 'tsSetDelPeriod', 'confirmRosterSync', 'deleteCommitteePos', 'autoSeat',
+     'closeAllSeats', 'openAllSeats', 'dutyResetInserts', 'deleteHonor', 'catDeleteGroup',
+     'catDeleteReason', 'handleImportFile', 'deleteWorkLog', 'askResetReasonCatalog',
+     'toggleLoginPwdOff', 'deleteExam', 'clearWaterDuty', 'regenerateAllPortalCodes', 'cmtClear',
+     'deleteLeave',
+     /* 第二批：审计确认「那些 return 都在内层 filter/find 回调里、函数本身无返回值」——
+        小心别把「真的有返回值」的混进来：cbStoreSeedFill(return 0/miss.length)、
+        resetCloudPwdApply(return r.json())、restoreFromCloud(return decryptFromCloud) 都不在此列。 */
+     'deleteStudent', 'cbRedeemUI', 'dutyReschedule', 'seatClosePick', 'deletePunish',
+     'addDormMember', 'cancelDayBoarding', 'deleteSemesterArchive', 'deleteNoticeTpl',
+     'deleteNoticeHistory', 'revokePortal', 'commentSnippetDel', 'portalExecuteRedeem',
+     'saveExamEdit', 'cbAlertDelete', 'creditAuditFixBase', 'dutyClearFromWeek',
+     /* 第三批（v1.7.22 发布前补漏）：学习小组是跟版新进来的入口，原名单独用系统框，
+        与「确认弹窗统一成应用内卡片」自相矛盾 —— 实测点「重新分组 / 清空」会弹系统框。
+        两处形态都是 if(... && !confirm(x)) return，调用方不取返回值，async 化安全。 */
+     'groupsGenerate', 'groupsClear'
+    ].forEach(function (n) { cmDeskAsyncify(n); });
     if (!lsGet(LS_ONBOARD)) {
       stepWelcome();               // 首启：向导盖在最上层（含登录页之上）
     } else {

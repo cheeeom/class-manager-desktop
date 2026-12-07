@@ -76,6 +76,9 @@ t('③b 注入层契约：管理员闸与可跳过语义', () => {
   has(p, "'clearData', 'clearDataAllDevices'", '两个清空入口都套管理员闸');
   has(p, '「<b>清空</b>」两字确认', '未设管理员密码时的降级确认');
   has(p, "USER_SET_ADMIN = 'cm_admin_user_set'", '区分「用户设过管理员密码」与默认哈希');
+  has(p, 'function cmDeskAsk', '应用内确认卡组件（替代原生 confirm）');
+  has(p, 'body.textContent = String(opt.text', '确认文案走 textContent（文案里常拼学生姓名，防注入）');
+  has(p, "cmDeskConfirmWrap('clearSeating'", '清空座位改走应用内确认卡');
 });
 
 t('③c 注入层契约：云同步裁剪与设置卡', () => {

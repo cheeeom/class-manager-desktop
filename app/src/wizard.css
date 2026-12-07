@@ -19,6 +19,15 @@ html.dark{
   /* 暗色下 .15 的黑影等于没有，弹窗会「贴」在背景上，所以单独加深；形状仍与浅色一致 */
   --cm-card-shadow:0 20px 60px rgba(0,0,0,.55);
 }
+
+/* 应用内确认卡（替代 window.confirm，v1.7.22）
+   原生 confirm 在 Electron 里是 Windows 系统消息框，白底系统字体，与整体美术完全脱节。
+   这里复用 .cmDesk-modal 骨架 + 统一后的三个变量，暗色自动跟随。 */
+.cmDesk-ask-card{padding:22px 24px;text-align:left}
+.cmDesk-ask-title{font-family:var(--font-display);font-size:15px;font-weight:700;color:var(--primary,#A63A2B);margin-bottom:10px}
+.cmDesk-ask-text{font-size:13px;line-height:1.85;color:var(--text-secondary,#5F5E5A);
+  white-space:pre-wrap;word-break:break-word;max-height:46vh;overflow:auto}
+.cmDesk-ask-row{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .cmDesk-wizard,.cmDesk-mask{
   position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;
   background:var(--cm-mask);backdrop-filter:blur(4px);
