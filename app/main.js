@@ -341,6 +341,31 @@ app.whenReady().then(function () {
     }
   } catch (e) { console.log('[updater] leftover cleanup skipped: ' + e.message); }
   setupUpdater();
+
+  /* v1.7.24：页面侧 blob 下载补一次「另存为」
+     —— 档案导出（PNG / 批量 zip / Excel）走 URL.createObjectURL + a[download]，
+        Electron 默认会静默落到系统「下载」文件夹、不弹任何窗。老师点完导出以为没反应，
+        文件也不知道去哪找。这里只拦 blob: 起的下载，更新包等 http 下载完全不受影响。 */
+  try {
+    session.defaultSession.on('will-download', function (ev, item, wc) {
+      try {
+        if (String(item.getURL() || '').indexOf('blob:') !== 0) return;
+        const name = item.getFilename() || '班主任工作台-导出';
+        const ext = (name.split('.').pop() || 'dat').toLowerCase();
+        const opts = {
+          title: '保存导出文件',
+          buttonLabel: '保存',
+          defaultPath: path.join(app.getPath('downloads'), name),
+          filters: [{ name: '导出文件', extensions: [ext] }],
+        };
+        const parent = wc ? BrowserWindow.fromWebContents(wc) : win;
+        const target = parent ? dialog.showSaveDialogSync(parent, opts) : dialog.showSaveDialogSync(opts);
+        if (!target) { item.cancel(); return; }   // 用户取消 = 不落盘，不留垃圾文件
+        item.setSavePath(target);
+      } catch (e) { console.log('[CM_DL] ' + e.message); }
+    });
+  } catch (e) { console.log('[CM_DL] 绑定 will-download 失败: ' + e.message); }
+
   if (isStoreBuild) {
     /* 商店版 stub：关于卡「检查更新」得到商店口径应答（不再命中 electron-updater 的 IPC） */
     ipcMain.handle('cm-upd-check', function () { return { ok: false, message: 'Microsoft Store 版：更新由商店自动管理，无需手动检查' }; });

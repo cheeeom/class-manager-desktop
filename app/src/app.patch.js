@@ -1448,7 +1448,7 @@
     var intro = el('div', 'cmDeskAbout');
     intro.style.cssText = 'margin:10px 0 12px;padding:10px 12px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);border-radius:10px;font-size:12.5px;color:var(--text-secondary,#5F5E5A);line-height:1.9';
     intro.innerHTML =
-      '📦 <b>桌面版 v' + D.version + ' 更新</b>：设置 →「关于本系统」新增三个按钮——使用手册、隐私说明、版权声明，点开即可翻阅；学生查询端仍在开发中，入口暂时隐藏；残留的网页版专属设置项彻底清干净。<br>' +
+      '📦 <b>桌面版 v' + D.version + ' 更新</b>：新增纪律处分——五档与考察期、升格逐条确认、期满一键办结；新增处分时自动列出本学期严重违纪辅助填写事由。另含学生档案导出、成绩表按单科排名、评语字数环、学号录入校验、删标签可撤销等更新。<br>' +
       '🖥️ 单机版：数据仅保存在这台电脑上；' + (D.store ? '通过 Microsoft Store 安装，更新由商店自动管理。' : '自动更新——发现新版左下角弹窗询问后进行。') + '<br>' +
       '<span style="color:var(--text-muted,#8C8577)">' + COPYRIGHT + ' · 转发分享请保留开发者署名</span>';
     var rows = about.querySelectorAll(':scope > div');

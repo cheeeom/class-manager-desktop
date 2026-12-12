@@ -95,6 +95,10 @@ app.whenReady().then(async function () {
   ok(row.labels && /版权声明/.test(row.labels[2] || ''), '第三个是版权声明', row.labels && row.labels[2]);
   ok(row.docs && row.docs.join(',') === 'manual.html,privacy.html,copyright.html',
      'data-doc 依次对应三份文件', row.docs && row.docs.join(','));
+  /* 交付截图：滚到关于卡，把「三个按钮 + 本版更新简要」拍下来（发版后重拍，别用旧图） */
+  await jsx('(function(){var a=document.getElementById("settingsAbout");if(a)a.scrollIntoView({block:"center"});return 1;})()');
+  await wait(500);
+  await shot('docs_03_about_light.png');
 
   console.log('\n[2] 点「使用手册」打开面板');
   await jsx(`(function(){
