@@ -63,8 +63,13 @@ const patches = [
   ['<link rel="apple-touch-icon" href="./icon_192.png">', '', 1, '去apple-icon'],
   ['<div class="login-version">' + rootVersion + '</div>', '<div class="login-version">v' + deskVer + ' 桌面版</div>', 1, '登录版本标'],
   ['<div class="sidebar-footer">' + rootVersion + ' · 班主任工作台</div>', '<div class="sidebar-footer">v' + deskVer + ' 桌面版 · 班主任工作台</div>', 1, '侧栏版本标'],
-  ['🏷️ ' + rootVersion + '</span>', '🏷️ 桌面版 v' + deskVer + '</span>', 1, '设置徽标'],
-  ['📝 近版更新速览（' + rootVersion + '）', '📝 网页版近版更新速览（' + rootVersion + '）', 1, '速览标网页版'],
+  /* v3.15.1 起关于卡徽标从 emoji 换成 SVG（<use href="#i-tag"/>），锚点跟着换；
+     旧锚点保留为可选补丁（cnt=0），万一以后基线回退也不会构建失败。 */
+  ['🏷️ ' + rootVersion + '</span>', '🏷️ 桌面版 v' + deskVer + '</span>', 0, '设置徽标(旧)'],
+  ['<use href="#i-tag"/></svg> ' + rootVersion + '</span>', '<use href="#i-tag"/></svg> 桌面版 v' + deskVer + '</span>', 1, '设置徽标'],
+  /* v3.15.1 速览标题也从 📝 换成 i-pen 图标；旧锚点留作可选，新锚点必中 */
+  ['📝 近版更新速览（' + rootVersion + '）', '📝 网页版近版更新速览（' + rootVersion + '）', 0, '速览标网页版(旧)'],
+  ['<use href="#i-pen"/></svg> 近版更新速览（' + rootVersion + '）', '<use href="#i-pen"/></svg> 网页版近版更新速览（' + rootVersion + '）', 1, '速览标网页版'],
   ['placeholder="如：2026级幼儿保育2班"', 'placeholder="如：高2026级一班"', 1, '班级全称提示'],
   ['例：2026级幼儿保育2班', '例：高2026级一班', 1, '班级全称toast例'],
   ['如「2026级幼儿保育2班」', '如「高2026级一班」', 1, '班级全称同步toast例'],
@@ -72,12 +77,18 @@ const patches = [
      桌面端横幅无意义且 44px 位移会让登录层下移、顶部漏出抽屉（老板实机：左上角乱码+横幅） */
   ['/* ==================== v3.4.1 网页版停更横幅 ==================== */\n#eolBanner{position:fixed;top:0;left:0;right:0;z-index:900;min-height:44px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 10px;padding:6px 16px;background:var(--primary);color:#fff;font-size:13px;letter-spacing:0.5px;text-align:center;box-sizing:border-box}\n#eolBanner a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}\n@media (max-width:768px){#eolBanner{font-size:12px;padding:6px 10px}.eol-long{display:none}}\n.app{margin-top:44px;height:calc(100vh - 44px);height:calc(100dvh - 44px)}\n.login-overlay{top:44px}\n.side-panel{top:44px;height:calc(100vh - 44px)}\n', '', 0, '摘停更横幅CSS'],
   ['<div id="eolBanner" role="note" aria-label="网页版停止更新公告"><span>📢 网页版已停止更新</span><span class="eol-long">，新功能与维护请改用桌面版（数据完全兼容）</span><a href="https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe" target="_blank" rel="noopener">⬇️ 免费下载桌面版</a></div>\n<script data-eol>if(window.__CM_DESKTOP){var __eolB=document.getElementById(\'eolBanner\');if(__eolB&&__eolB.parentNode)__eolB.parentNode.removeChild(__eolB);}</script>\n', '', 0, '摘停更横幅标记'],
+  /* v3.15.x 把「班长/副班长/纪律委员」改成可自定义的「班委成员」，旧锚点留作可选 */
   ['仅<b>班长、副班长、纪律委员</b>三人可进入班委协作（v3.0.0）。<b>首页</b>只看课表、班级人数与今日实到（v3.2.0）；请假页只读（看人数与姓名，不可登记）；<b>学分页</b>只能加分扣分（留痕署名），只能看见并撤销<b>本次自己的操作记录</b>，月度加分/按寝室加减分不可用；<b>荣誉墙</b>只可查看；<b>公示页</b>不显示最低分；无待办模块。关闭扣分后班委只能加分，减分统一由你操作。',
-   '仅<b>班长、副班长、纪律委员</b>三名学生可进入班委协作（在「📱 班委协作」里给学生打上对应职位标签即可）。<b>首页</b>只展示课表、班级人数与今日实到；请假页只读（可看人数与姓名，登记 / 续假 / 销假 / 删除均不可用）；<b>学分页</b>可加分扣分并留痕署名，只能看见并撤销<b>本次自己会话里的操作</b>，月度加分与按寝室加减分不可用；<b>荣誉墙</b>只可查看；<b>公示页</b>不显示最低分；无待办模块。关闭上方「允许班委扣分」后，班委只能加分，减分统一由班主任操作。', 1, '班委协作说明'],
+   '仅<b>班长、副班长、纪律委员</b>三名学生可进入班委协作（在「📱 班委协作」里给学生打上对应职位标签即可）。<b>首页</b>只展示课表、班级人数与今日实到；请假页只读（可看人数与姓名，登记 / 续假 / 销假 / 删除均不可用）；<b>学分页</b>可加分扣分并留痕署名，只能看见并撤销<b>本次自己会话里的操作</b>，月度加分与按寝室加减分不可用；<b>荣誉墙</b>只可查看；<b>公示页</b>不显示最低分；无待办模块。关闭上方「允许班委扣分」后，班委只能加分，减分统一由班主任操作。', 0, '班委协作说明(旧)'],
+  ['仅<b>班委成员</b>可进入班委协作，具体职位在上方「班委协作设置」中自定义。<b>首页</b>只看课表、班级人数与今日实到；请假页只读（看人数与姓名，不可登记）；<b>学分页</b>只能加分扣分（留痕署名），只能看见并撤销<b>本次自己的操作记录</b>，月度加分/按寝室加减分不可用；<b>荣誉墙</b>只可查看；<b>公示页</b>不显示最低分；无待办模块。关闭扣分后班委只能加分，减分统一由你操作。',
+   '仅<b>班委成员</b>可进入班委协作，职位在上方「班委协作设置」里自定义。<b>首页</b>只展示课表、班级人数与今日实到；请假页只读（可看人数与姓名，登记 / 续假 / 销假 / 删除均不可用）；<b>学分页</b>可加分扣分并留痕署名，只能看见并撤销<b>本次自己会话里的操作</b>，月度加分与按寝室加减分不可用；<b>荣誉墙</b>只可查看；<b>公示页</b>不显示最低分；无待办模块。关闭上方「允许班委扣分」后，班委只能加分，减分统一由班主任操作。', 1, '班委协作说明'],
   /* v1.7.23 跟老板「学生查询端整体下线」：入口全藏了，这三句仍然指着「去学生查询端发布」的旧文案
      就成了死引用（点了没入口、照着找找不到）。桌面版改口径为「开发中」，不改功能码。 */
+  /* v3.15.x 把 🔑 换成 i-key 图标；旧锚点留作可选 */
   ['改完请到「🔑 学生查询端」重新发布（发布包按学号索引）；学生查询码不变。',
-   '学号改完即时生效；学生查询端还在开发中（暂未上线），上线后会按新学号自动同步。', 1, '学号提示去学生端'],
+   '学号改完即时生效；学生查询端还在开发中（暂未上线），上线后会按新学号自动更新。', 0, '学号提示去学生端(旧)'],
+  ['改完请到「<svg class="ic"><use href="#i-key"/></svg> 学生查询端」重新发布（发布包按学号索引）；学生查询码不变。',
+   '学号改完即时生效；学生查询端还在开发中（暂未上线），上线后会按新学号自动更新。', 1, '学号提示去学生端'],
   ['（码值不变）\\n· 改完需到「学生查询端」重新发布', '（码值不变）', 1, '批量配学号确认去学生端'],
   ['。请重新发布学生查询端', '。', 1, '学号更新toast去学生端'],
   ['孤儿引用、请假超时、查询码冲突（只读不改）', '孤儿引用、请假超时（只读不改）', 1, '数据体检说明去查询码'],
@@ -137,7 +148,7 @@ const must = [
   ['wizard.css', 1], ['app.patch.js', 1], ['ServiceWorker 已禁用', 1], ['桌面版', 3],
   ['login-version">v' + deskVer + ' 桌面版', 1],
   ['sidebar-footer">v' + deskVer + ' 桌面版', 1],
-  ['🏷️ 桌面版 v' + deskVer + '</span>', 1]
+  ['<use href="#i-tag"/></svg> 桌面版 v' + deskVer + '</span>', 1]
 ];
 for (const [needle, minCnt] of must) {
   const n = distHtml.split(needle).length - 1;

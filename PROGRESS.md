@@ -381,3 +381,27 @@
 - **打包**：`node build.js` 13 条补丁全命中（基线 v3.10.0、cmgx 与 apple-touch-icon 引用归一化到 `?v=3.10.0`）→ 三套契约 28/0、62/0、52/0 → `npm run smoke` PASS（version=1.7.12、consoleErrors=[]）→ 产物 **83,877,041 B** sha256 `31594fe5…`，`ClassManager-Setup.exe` 稳定直链同字节，`latest.yml` 指向 1.7.12。
 - 🔴 **沙箱打包坑复现**：`D:\_cm_build\win-unpacked` 里 66 个 locales 文件撞 safe-delete 阈值 50 ⇒ `SAFE_DELETE_BULK_CONFIRM_REQUIRED`。**解决仍是整体改名挪走**（`win-unpacked.bak-v1712*-20261130`），别删文件。本轮连续三次出包各挪一次。
 
+
+## v1.7.26（2026-12-15）跟版网页版 v3.15.1~v3.15.3 + 桌面版自动备份 + 换机中心桌面化
+
+- **基线**：`baseWeb v3.14.0 → v3.15.3`。设置卡弹窗化、学分预设两栏/方向按钮/滑块高亮、续假选时段等纯前端改动由 patch 式构建自动带走；三处必须桌面侧动手的本轮全部处理。
+- **自动备份（老板指定：不绑定文件夹，就放软件自身目录的 data 文件夹）**：
+  - 主进程 `main.js` 新增 `cmBkDir/cmBkInfo/cmBkWrite` + `cm-backup-info/write/open` 三条受控 IPC；目录 = `dirname(process.execPath)/data`，只读容器（Store）自动退 `userData/data`，`CM_BK_DIR` 供探针隔离。页面侧经 `preload.js` 的 `__CM_BACKUP` 只能交文本，传不了路径。
+  - 原子写（tmp → rename）+ 按修改时间滚动清理，默认「每次改动后 10 秒节流」一份、保留 10 份，另有每日兜底；设置页显示真实目录、频率、份数、最近时间，支持「立即备份 / 打开备份文件夹」。
+  - 🔴 两个清理坑都是探针实踩：①按班级名前缀清理 ⇒ 班级改名后旧组永不清理，改成匹配所有 `*-backup-*.json`；②按文件名排序 ⇒ 改名后新文件（字码更小）被当最旧删掉，改成按 mtime 排。
+  - 网页版 `bkSupported()` 在 Electron 里恒 false（`showDirectoryPicker=undefined`），整套 `bkGetHandle` 目录句柄逻辑在注入层被接管，不再出现在桌面 UI（「绑定文件夹」按钮已无）。
+- **换机中心桌面化**：`#syncHubCard` 整卡替换为「换机中心」——只讲本机 data 目录与导出/导入步骤，云同步 Tab、Token、口令、云端拉取全部消失。`_sdSummary` 的三处「同步/云端」摘要（换机中心、危险操作、学分目录）一并改桌面口径；探针实测设置卡头摘要 `同步|云端|网页版` 命中 0。锚点钉稳定 id，不再依赖已消失的「跨电脑使用指南」文案；`stripCloudUI()` 里先换卡再按标题扫描，避免静默失配。
+- **跟版补丁校准（v3.15.x 图标化后的失配）**：build.js 的「设置徽标 / 速览标题 / 学号提示」锚点从 emoji 换成 `<use href="#i-tag"/>`、`#i-pen`、`#i-key`；班委说明文案换成新版「班委成员」。旧锚点一律留作 `cnt=0` 可选补丁，基线回退也不会构建失败。
+- **验证**：`desk-release build` 全补丁命中；`_v_desktop_test.js` **31 套全绿**（新增 ㉝ 备份 + 换机中心契约）；`_probe_backup.js` 真跑 Electron（真实 main.js + IPC）：手动 4 份滚动留 3、改动后自动再写一份并正确清 oldest、安全卡四按钮与关于卡锚点都在、consoleErrors=0；源码冒烟 + 解包产物冒烟均 PASS（version=1.7.26）。
+- **产物**：`D:/_cm_build/class-manager-desktop-Setup-1.7.26.exe` 84,012,008 B，`latest.yml` 373 B。版本号三处（package.json / package-lock / 落地页 V1.7.26）+ baseWeb 已由 `desk-release bump` 联动。
+- **未发 Release**：按两段式流程，等老板明确「推送 / 上线」再走 publish。
+
+## v1.7.27（2026-12-15）启动画面中间图标统一为当前朱砂 C 标 + 一笔 C 描线
+
+- **老板反馈**：网页版与桌面端启动动画中间的图标不是现在设计的图标，而且图标本身不动；动画参考教师试卷工作台的启动动画。
+- **参照口径**（记忆库 `2026-10-31-试卷工作台启动动画定稿`）：定稿是「一笔 C + 1px 扫描线」，图标淡入 → C 弧 520ms 描线 → 内纹浮现；图标呼吸缩放**不采用**。本次只取「图标淡入 + 一笔 C + 内纹」，不照搬它的扫描线/1200ms 慢节奏。
+- **几何同源**：两端启动图标都改成内嵌 SVG，路径取 `_brand/mark.mjs` 的 GEO（cx262 / r122 / gap96 / stroke76 / rx120），渐变盘朱砂 `#B0432F → #6F251B`，两道内纹。网页版从此不再用「班」字；桌面版不再用静态 `icon.png`（png 拿不到 `<path>` 没法描线）。
+- **桌面短驻留**：桌面 splash 是「主窗口一亮就收」，照抄参照稿 1200ms 会 C 还没收笔就撤场。描线压到 360ms（热启动 180ms）、内纹 260ms 浮现；主进程事件驱动收场、4s 兜底规则一字未动。减少动态效果直接落终态。
+- **验证**：网页 `_v3154_test.js` 9 项 + `_v3933` 两条旧断言同步（SVG 后不再有 CSS 圆角/字号 clamp；渐变改为品牌固定色不跟主题），网页 **133 套全绿**；桌面 `_v_desktop_test.js` **32 项全绿**（新增 ㉞）；`_probe_splash.js` 改查 `<svg path.c>`（原按 `<img naturalWidth>` 判，会误报），三帧描线逐帧推进、verdict=PASS；源码冒烟 + 解包冒烟 `version=1.7.27 / consoleErrors=[] / PASS`；asar 内 `splash.html` 已含新盘面 id。
+- **产物**：`D:/_cm_build/class-manager-desktop-Setup-1.7.27.exe` 84,013,195 B、`latest.yml` 373 B。版本号三联 + baseWeb v3.15.4 跟齐。**未发 Release**。
+- **网页版**：v3.15.4 已本地提交 `10ca313`，未推送远端；远端仍是 v3.15.3。

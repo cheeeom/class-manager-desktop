@@ -57,7 +57,7 @@ app.whenReady().then(async function () {
       'JSON.stringify((function(){var o={};' +
       'o.ver=document.getElementById("ver").textContent;' +
       'o.fast=document.documentElement.classList.contains("fast");' +
-      'o.iconOk=document.querySelector(".ico").naturalWidth>0;' +
+      'o.iconOk=!!document.querySelector(".ico svg path.c") && document.querySelectorAll(".ico svg").length===1;' +
       '["\.ico",".rule",".scan",".ttl"].forEach(function(s){' +
       'var r=document.querySelector(s).getBoundingClientRect();' +
       'o[s]={t:Math.round(r.top),b:Math.round(r.bottom)};});' +

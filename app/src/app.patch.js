@@ -128,6 +128,9 @@
   /* ---------- 1. 云同步界面裁剪 + 网页版专属设置区隐藏（桌面版无对应场景） ---------- */
   function stripCloudUI() {
     try {
+      /* v1.7.26：先把「同步与换机中心」整卡换成桌面版换机中心。
+         必须在按标题隐藏之前做——旧标题一旦被改掉，隐藏分支才不会静默失配。 */
+      cmDeskMigrateHub();
       var hs = document.querySelectorAll('.settings-section h3');
       for (var i = 0; i < hs.length; i++) {
         var txt = hs[i].textContent;
@@ -174,6 +177,225 @@
       }
     } catch (e) {}
   }
+
+  /* ---------- 1·二 桌面版自动备份 + 换机中心（v1.7.26）----------
+     网页版的本地备份走 File System Access API，Electron 的 file:// 环境里
+     showDirectoryPicker 恒 undefined（实测 33.4.11），所以桌面版完全换一套：
+     目录由主进程定死在「软件自身目录/data」，页面只提交数据文本，不绑定任何文件夹。
+     ⚠ 不复用网页版的 bkGetHandle/bkCleanup —— 它们依赖目录句柄，桌面侧永远拿不到。 */
+  var CM_BK_CFG_KEY = 'classManagerBackupCfg';
+  /* 网页版 initSettingsDialogs() 会读 _sdSummary 生成卡头摘要；必须在它启动前
+     就换成桌面口径，否则卡头一直显示「加密云同步的 Token…」（实测踩过）。
+     另两张卡的摘要也带「同步班委端 / 云端恢复」，桌面口径一并改掉。 */
+  var CM_DESK_SUMMARY = {
+    syncHubCard: '本机备份位置与换机步骤',
+    secReasonCatalog: '自定义加分/扣分原因的三级目录，改动即时生效',
+    secDanger: '清空本机数据，操作不可撤销'
+  };
+  function cmDeskSummaries() {
+    try {
+      Object.keys(CM_DESK_SUMMARY).forEach(function (k) {
+        if (window._sdSummary) window._sdSummary[k] = CM_DESK_SUMMARY[k];
+        var c = window._sdCards && window._sdCards[k];
+        var sm = c && c.sec ? c.sec.querySelector('.sd-summary') : null;
+        if (sm) sm.textContent = CM_DESK_SUMMARY[k];
+      });
+    } catch (e) {}
+  }
+  cmDeskSummaries();
+  var cmBkCfgCache = null, cmBkInfo = null;
+  var cmBkBusy = false, cmBkBooted = false, cmBkDebounce = null, cmBkSaveWrapped = false;
+  function cmBkCfg() {
+    if (cmBkCfgCache) return cmBkCfgCache;
+    var c = {};
+    try { c = JSON.parse(lsGet(CM_BK_CFG_KEY) || '{}') || {}; } catch (e) { c = {}; }
+    cmBkCfgCache = {
+      freq: c.freq === 'off' || c.freq === 'daily' ? c.freq : 'change',
+      keep: Math.max(3, Math.min(20, parseInt(c.keep, 10) || 10)),
+      lastAt: parseInt(c.lastAt, 10) || 0
+    };
+    return cmBkCfgCache;
+  }
+  function cmBkSaveCfg() { lsSet(CM_BK_CFG_KEY, JSON.stringify(cmBkCfg())); }
+  function cmBkEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function cmBkDue() {
+    var c = cmBkCfg();
+    if (c.freq === 'off') return false;
+    return !c.lastAt || Date.now() - c.lastAt >= 86400000;   // 启动/常驻兜底：一天至少留一份
+  }
+  function cmBkDo(manual) {
+    if (!window.__CM_BACKUP) {
+      if (manual) showToast('当前版本没有备份通道，请升级客户端', 'warning');
+      return Promise.resolve(null);
+    }
+    if (cmBkBusy) return Promise.resolve(null);
+    cmBkBusy = true;
+    var raw = '{}';
+    try { raw = localStorage.getItem(STORE_KEY) || '{}'; } catch (e) {}
+    var cls = '班级';
+    try { cls = (state.className || '班级').replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '_'); } catch (e) {}
+    var cfg = cmBkCfg();
+    return window.__CM_BACKUP.write({ content: raw, prefix: cls + '-backup-', keep: cfg.keep })
+      .then(function (r) {
+        cmBkBusy = false;
+        if (!r || !r.ok) {
+          if (manual) showToast('备份失败：' + ((r && r.error) || '未知错误'), 'error');
+          return r;
+        }
+        cfg.lastAt = Date.now(); cmBkSaveCfg();
+        if (window.__CM_BACKUP.info) {
+          window.__CM_BACKUP.info().then(function (i) { cmBkInfo = i; cmBkRender(); }).catch(function () {});
+        }
+        if (manual) showToast('备份完成：' + r.name + (r.removed ? '（清理旧备份 ' + r.removed + ' 份）' : ''), 'success');
+        return r;
+      }).catch(function (e) {
+        cmBkBusy = false;
+        if (manual) showToast('备份失败：' + e.message, 'error');
+        return null;
+      });
+  }
+  function cmBkOnSaved() {
+    if (cmBkCfg().freq !== 'change') return;
+    clearTimeout(cmBkDebounce);
+    cmBkDebounce = setTimeout(function () { cmBkDo(false); }, 10000);   // 连改合并成一份，不刷屏
+  }
+  function cmDeskHubHeadSync() {
+    cmDeskSummaries();
+    var sec = document.getElementById('syncHubCard');
+    if (!sec) return;
+    var svg = '<svg class="ic"><use href="#i-monitor"/></svg> ';
+    var hh = sec.querySelector('h3'), sm = sec.querySelector('.sd-summary');
+    if (hh) hh.innerHTML = svg + '换机中心';
+    if (sm) sm.textContent = '本机备份位置与换机步骤';
+    if (window._sdCards && window._sdCards.syncHubCard) window._sdCards.syncHubCard.titleHtml = svg + '换机中心';
+  }
+  function cmBkRender() {
+    cmDeskHubHeadSync();
+    /* 弹窗化设置页会把卡片 body 搬进 #sdContent（已不在 #page-settings 内），
+       所以这里必须全文档找 —— 钉死在 #page-settings 下会导致打开弹窗后状态不刷新。 */
+    var block = document.querySelector('.bk-block');
+    if (!block) return;
+    var c = cmBkCfg(), info = cmBkInfo || {};
+    var fq = { change: '每次改动', daily: '每日', off: '已关闭' }[c.freq] || '每次改动';
+    var last = c.lastAt ? new Date(c.lastAt).toLocaleString('zh-CN', { hour12: false }) : '尚未备份';
+    var dir = info.dir ? cmBkEsc(info.dir) : '读取中…';
+    var migDir = document.getElementById('cmMigBkDir');
+    if (migDir) migDir.textContent = info.dir || '读取中…';
+    var on = c.freq !== 'off' && !!window.__CM_BACKUP;
+    var status = !window.__CM_BACKUP ? '当前客户端不支持自动备份'
+      : c.freq === 'off' ? '自动备份已关闭'
+      : '<b>' + fq + '自动备份</b> · 最近：' + last + ' · 保留 ' + c.keep + ' 份'
+        + (info.fallback ? ' · 软件目录不可写，已改用用户目录' : '')
+        + '<br><code class="cmBkPath">' + dir + '</code>';
+    block.innerHTML =
+      '<div class="bk-title">' + gxIc('save') + ' 自动备份（桌面版）</div>' +
+      '<div class="bk-desc">数据变动后自动存成 JSON 备份，文件固定放在软件目录的 <b>data</b> 文件夹，无需绑定；超出份数自动清掉最旧的一份。</div>' +
+      '<div class="bk-row">' +
+        '<button type="button" class="btn btn-outline btn-sm" id="bkNowBtn" onclick="backupNow(true)">' + gxIc('save') + ' 立即备份</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" id="cmBkOpenBtn" onclick="cmBkOpenFolder()">' + gxIc('folder-open') + ' 打开备份文件夹</button>' +
+      '</div>' +
+      '<div class="bk-row">' +
+        '<label class="bk-mini">自动频率 <select id="bkFreqSel" onchange="setBackupFreq(this.value)">' +
+          '<option value="change"' + (c.freq === 'change' ? ' selected' : '') + '>每次改动</option>' +
+          '<option value="daily"' + (c.freq === 'daily' ? ' selected' : '') + '>每日</option>' +
+          '<option value="off"' + (c.freq === 'off' ? ' selected' : '') + '>关闭</option>' +
+        '</select></label>' +
+        '<label class="bk-mini">保留份数 <select id="bkKeepSel" onchange="setBackupKeep(this.value)">' +
+          [3, 5, 10, 20].map(function (n) { return '<option value="' + n + '"' + (n === c.keep ? ' selected' : '') + '>' + n + ' 份</option>'; }).join('') +
+        '</select></label>' +
+      '</div>' +
+      '<div class="bk-status ' + (on ? 'on' : 'off') + '" id="bkStatus"><span class="bk-dot"></span><span id="bkStatusText">' + status + '</span></div>';
+  }
+  function cmBkOpenFolder() {
+    if (!window.__CM_BACKUP) return;
+    window.__CM_BACKUP.open().then(function (r) {
+      if (r && !r.ok) showToast('打开失败：' + r.error, 'error');
+    }).catch(function () {});
+  }
+  function cmBkStartup() {
+    cmBkRender();
+    cmDeskMigrateHub();
+    if (cmBkBooted) return;
+    cmBkBooted = true;
+    if (!cmBkSaveWrapped && typeof window.saveData === 'function') {
+      var orig = window.saveData;
+      var wrapped = function () {
+        var r = orig.apply(this, arguments);
+        try { cmBkOnSaved(); } catch (e) {}
+        return r;
+      };
+      wrapped.__cmBkAuto = true;
+      window.saveData = wrapped;
+      cmBkSaveWrapped = true;
+    }
+    if (!window.__CM_BACKUP) return;
+    window.__CM_BACKUP.info().then(function (i) { cmBkInfo = i; cmBkRender(); }).catch(function () {});
+    if (cmBkDue()) cmBkDo(false);
+    /* 预览/诊断 URL 不启动常驻轮询（无头浏览器等不到 idle） */
+    if (location.search.indexOf('__') >= 0) return;
+    setInterval(function () { if (cmBkDue()) cmBkDo(false); }, 60000);
+  }
+  /* 网页版那些「绑定文件夹」入口在桌面侧全部换成固定目录语义 */
+  window.bkSupported = function () { return !!window.__CM_BACKUP; };
+  window.bkStartup = cmBkStartup;
+  window.backupNow = cmBkDo;
+  window.bindBackupFolder = function () { cmBkRender(); showToast('桌面版备份目录已固定为软件目录 data，无需绑定', 'info'); };
+  window.unbindBackupFolder = function () { setBackupFreq('off'); };
+  window.setBackupFreq = function (v) {
+    var c = cmBkCfg(); c.freq = v; cmBkSaveCfg(); cmBkRender();
+    showToast(v === 'off' ? '自动备份已关闭' : '自动备份：' + ({ change: '每次改动', daily: '每日' }[v] || v), 'success');
+    if (v !== 'off') cmBkDo(false);
+  };
+  window.setBackupKeep = function (v) {
+    var c = cmBkCfg(); c.keep = Math.max(3, Math.min(20, parseInt(v, 10) || 10)); cmBkSaveCfg(); cmBkRender();
+  };
+  window.renderBackupUI = cmBkRender;
+  window.cmBkOpenFolder = cmBkOpenFolder;
+
+  /* 换机中心：网页版原卡是「云同步 + 换机指南」，桌面版数据只在本机，整卡改成
+     本机备份位置 + 换机步骤。锚点钉 #syncHubCard（跨版本稳定），不靠那句会漂的标题文案。 */
+  function cmDeskMigrateHub() {
+    var sec = document.getElementById('syncHubCard');
+    if (!sec || sec.getAttribute('data-cmdesk-hub') === '1') return;
+    var svg = '<svg class="ic"><use href="#i-monitor"/></svg> ';
+    var head = sec.querySelector(':scope > .sd-card-head');
+    while (sec.firstChild) sec.removeChild(sec.firstChild);
+    if (head) sec.appendChild(head);
+    else {
+      var h = document.createElement('h3');
+      h.innerHTML = svg + '换机中心';
+      sec.appendChild(h);
+    }
+    var body = document.createElement('div');
+    body.className = head ? 'cf-body collapsed sd-body' : 'cf-body sd-body';
+    body.id = 'syncHubCardCardBody';
+    body.innerHTML =
+      '<div class="cmDeskMigrate">' +
+      '<div class="cmMig-lead">数据只保存在这台电脑。自动备份放在软件目录的 <b>data</b> 文件夹；换电脑时把这个文件夹里的备份带过去即可。</div>' +
+      '<div class="cmMig-step"><b>① 旧电脑：确认备份已生成</b><p>到「设置 → 数据管理」点一次「立即备份」，记下页面上显示的备份目录。</p></div>' +
+      '<div class="cmMig-step"><b>② 拷贝备份文件</b><p>把 data 文件夹里最新的 <code>.json</code> 文件复制到 U 盘或其它电脑。</p></div>' +
+      '<div class="cmMig-step"><b>③ 新电脑：安装并导入</b><p>装好本软件后，到「设置 → 数据管理 → 导入数据」选择那份备份；导入前会先留一份当前数据的备份。</p></div>' +
+      '<div class="cmMig-note">当前备份目录：<code class="cmBkPath" id="cmMigBkDir">' + cmBkEsc((cmBkInfo && cmBkInfo.dir) || '读取中…') + '</code></div>' +
+      '</div>';
+    sec.appendChild(body);
+    if (head) {
+      var hh = head.querySelector('h3');
+      if (hh) hh.innerHTML = svg + '换机中心';
+      var sm = head.querySelector('.sd-summary');
+      if (sm) sm.textContent = '本机备份位置与换机步骤';
+      head.setAttribute('onclick', "openSettingsDialog('syncHubCard')");
+    }
+    if (window._sdCards && window._sdCards.syncHubCard) {
+      window._sdCards.syncHubCard.body = body;
+      window._sdCards.syncHubCard.titleHtml = svg + '换机中心';
+    }
+    sec.setAttribute('data-cmdesk-hub', '1');
+  }
+  window.cmDeskMigrateHub = cmDeskMigrateHub;
 
   /* ---------- 1·五 学生查询端整体下线（v1.7.23） ----------
      老板 2026-12-07：「隐藏桌面端关于学生查询端的所有按钮，等我开发完毕再上线」。
@@ -1448,7 +1670,7 @@
     var intro = el('div', 'cmDeskAbout');
     intro.style.cssText = 'margin:10px 0 12px;padding:10px 12px;background:var(--row-bg,#FBF8F1);border:1px dashed var(--border,#E6DECD);border-radius:10px;font-size:12.5px;color:var(--text-secondary,#5F5E5A);line-height:1.9';
     intro.innerHTML =
-      '📦 <b>桌面版 v' + D.version + ' 更新</b>：新增纪律处分——五档与考察期、升格逐条确认、期满一键办结；新增处分时自动列出本学期严重违纪辅助填写事由。另含学生档案导出、成绩表按单科排名、评语字数环、学号录入校验、删标签可撤销等更新。<br>' +
+      '📦 <b>桌面版 v' + D.version + ' 更新</b>：启动图标换成现在的朱砂 C 标，并会一笔描出；数据按改动自动备份到软件目录 data 文件夹，滚动保留最近备份；换机中心改为本机换机步骤；续假可选上午/下午，设置卡改为点开编辑、学分预设两栏并支持滑块式选择。<br>' +
       '🖥️ 单机版：数据仅保存在这台电脑上；' + (D.store ? '通过 Microsoft Store 安装，更新由商店自动管理。' : '自动更新——发现新版左下角弹窗询问后进行。') + '<br>' +
       '<span style="color:var(--text-muted,#8C8577)">' + COPYRIGHT + ' · 转发分享请保留开发者署名</span>';
     var rows = about.querySelectorAll(':scope > div');
@@ -4634,6 +4856,7 @@
     cmNudgeWatch();
     stripCloudUI();
     stripPortalUI();                              // v1.7.23 学生查询端下线（含函数级闸，见 guardPortalFns）
+    cmBkStartup();                                // v1.7.26 自动备份 + 换机中心（幂等；网页 renderSettings 也会调一次）
     guardPortalFns();
     wrapDangerousFns();
     cmProRefresh();                              // Pro 状态预热（激活缓存供 nudge/gate 判定）

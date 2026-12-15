@@ -45,7 +45,7 @@ t('②构建产物存在且标记齐全', () => {
   const deskVer = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
   has(distHtml, 'login-version">v' + deskVer + ' 桌面版', '登录页版本标 = 桌面版版本号');
   has(distHtml, 'sidebar-footer">v' + deskVer + ' 桌面版', '侧栏页脚（左下角）= 桌面版版本号');
-  has(distHtml, '🏷️ 桌面版 v' + deskVer + '</span>', '设置徽标 = 桌面版版本号');
+  has(distHtml, '<use href="#i-tag"/></svg> 桌面版 v' + deskVer + '</span>', '设置徽标 = 桌面版版本号');
   has(distHtml, '网页版近版更新速览', '速览标题注明网页版口径');
 });
 
@@ -821,6 +821,68 @@ t('㉜ 学生查询端下线 + 网页版专属设置卡裁剪（v1.7.23）', () 
   notHas(distHtml, '请重新发布学生查询端', '产物里已无该 toast 尾巴');
   has(distHtml, 'onclick="openPortalRedeemModal()"', '按钮只藏不删（上线时揭一层 CSS 即可）');
   has(distHtml, 'id="settingsPortal"', '设置卡节点保留');
+});
+
+t('㉝ 自动备份落在软件目录 data + 换机中心桌面化（v1.7.26）', () => {
+  const m = fs.readFileSync(path.join(HERE, 'main.js'), 'utf8');
+  const pre = fs.readFileSync(path.join(HERE, 'preload.js'), 'utf8');
+  const p = fs.readFileSync(path.join(HERE, 'src', 'app.patch.js'), 'utf8');
+  const css = fs.readFileSync(path.join(HERE, 'src', 'wizard.css'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8'));
+
+  // 主进程：目录钉死在软件自身目录/data（只读容器退 userData/data），页面传不了路径
+  has(m, 'path.dirname(process.execPath)', '软件自身目录为备份根目录');
+  has(m, "path.join(roots[i], 'data')", 'data 子目录');
+  has(m, "app.getPath('userData')", '只读环境兜底');
+  has(m, "ipcMain.handle('cm-backup-write'", '写入只走受控 IPC');
+  has(m, 'fs.renameSync(tmp, target)', '原子改名，不留半截 JSON');
+  has(m, "n.indexOf('-backup-') > 0", '滚动清理覆盖所有备份（班级改名也清得掉）');
+  has(pre, "__CM_BACKUP", '预加载桥');
+  has(pre, "'cm-backup-write'", '桥接到写入通道');
+
+  // 注入层：网页版绑定式备份被整体替换，不依赖 showDirectoryPicker
+  has(p, "var CM_BK_CFG_KEY = 'classManagerBackupCfg'", '沿用水网页配置键，频率/份数持久化');
+  has(p, 'window.bkStartup = cmBkStartup', '接管网页版备份启动点');
+  has(p, 'window.backupNow = cmBkDo', '接管立即备份');
+  has(p, 'window.__CM_BACKUP.write', '写盘交给主进程');
+  has(p, 'cmBkOnSaved()', 'saveData 后节流触发');
+  has(p, "wrapped.__cmBkAuto = true", '包装防重入');
+  const strip = p.slice(p.indexOf('function stripCloudUI'), p.indexOf('/* ---------- 1·二'));
+  has(strip, 'cmDeskMigrateHub();', '先换卡再按标题裁剪，避免静默失配');
+  has(p, "document.getElementById('syncHubCard')", '换机卡锚点用稳定 id');
+  has(p, 'data-cmdesk-hub', '幂等标记');
+  has(p, '换机中心', '桌面版标题');
+  has(p, "secDanger: '清空本机数据，操作不可撤销'", '危险卡摘要去云端词');
+  has(p, "secReasonCatalog: '自定义加分/扣分原因的三级目录，改动即时生效'", '学分卡摘要去同步词');
+  const hub = p.slice(p.indexOf('function cmDeskMigrateHub'), p.indexOf('window.cmDeskMigrateHub ='));
+  notHas(hub, '云同步', '卡片正文不得出现云同步');
+  notHas(hub, '同步', '卡片正文不得出现任何同步字样');
+  notHas(hub, 'Token', '卡片正文不得出现 Token');
+  notHas(hub, '网页版', '对外口径不提网页版');
+  has(css, '.cmBkPath', '长备份目录可断行');
+  has(css, '.cmDeskMigrate', '换机卡样式');
+  ok(pkg.version === '1.7.27', '桌面版本号应为 1.7.27，实际 ' + pkg.version);
+  ok(pkg.baseWeb === 'v3.15.4', '跟版号应为 v3.15.4，实际 ' + pkg.baseWeb);
+});
+
+t('㉞启动画面：当前 C 标 + 一笔 C 描线（与网页同源）', () => {
+  const sp = fs.readFileSync(path.join(HERE, 'splash.html'), 'utf8');
+  notHas(sp, '<img class="ico"', '中间图标还是静态 png');
+  has(sp, '<div class="ico" aria-hidden="true"><svg viewBox="0 0 512 512">', '缺内嵌 C 标');
+  has(sp, 'id="cmDeskSplashPlate"', '缺品牌渐变');
+  has(sp, 'class="c" d="M343.6 165.3 A122 122 0 1 0 343.6 346.7" pathLength="1"', 'C 弧几何应与 _brand GEO 同源');
+  has(sp, 'stroke-width="76"', '线宽应为 76');
+  has(sp, 'stroke-dasharray:1;stroke-dashoffset:1', '缺描线初态');
+  has(sp, 'animation:cdraw var(--dur-c) cubic-bezier(.45,.05,.25,1) var(--tC) both', '缺描线动画');
+  has(sp, '@keyframes cdraw{to{stroke-dashoffset:0}}', '缺收笔终态');
+  has(sp, '<g class="bars">', '缺两道内纹');
+  has(sp, 'animation:cfade var(--dur-bars) ease var(--tBars) both', '内纹应淡入');
+  has(sp, 'html.fast{', '热启动压缩不能丢');
+  has(sp, '--dur-c:180ms', '热启动描线应压缩');
+  has(sp, '.ico .c{stroke-dashoffset:0}', '减少动态时 C 仍为空');
+  has(sp, '.ico .bars{opacity:1}', '减少动态时内纹仍隐藏');
+  const probe = fs.readFileSync(path.join(HERE, '_probe_splash.js'), 'utf8');
+  has(probe, '.ico svg path.c', '探针仍在按 <img> 旧图标判定');
 });
 
 console.log(`结果：${pass} 通过，${fail} 失败`);

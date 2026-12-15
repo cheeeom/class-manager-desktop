@@ -274,6 +274,87 @@ function closeSplash() {
   }, 260);
 }
 
+/* ---------- 自动备份（v1.7.26）----------
+   备份固定落在「软件自身目录/data」；该目录不可写时（典型：Microsoft Store 的
+   WindowsApps 只读容器）退到 userData/data。渲染进程只提交文本，目录解析、文件名、
+   原子写与滚动清理全在主进程，页面侧拿不到任意路径的写权限。 */
+function cmBkDir() {
+  var roots = [];
+  if (process.env.CM_BK_DIR) roots.push(process.env.CM_BK_DIR);   // 冒烟/探针隔离目录
+  if (!process.env.CM_SMOKE && app.isPackaged) roots.push(path.dirname(process.execPath));
+  roots.push(app.getPath('userData'));
+  var lastErr = null;
+  for (var i = 0; i < roots.length; i++) {
+    var dir = path.join(roots[i], 'data');
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      var probe = path.join(dir, '.cm-write-test');
+      fs.writeFileSync(probe, '1'); fs.unlinkSync(probe);
+      return { ok: true, dir: dir, fallback: i > 0 };
+    } catch (e) { lastErr = e; }
+  }
+  return { ok: false, dir: path.join(app.getPath('userData'), 'data'), fallback: true,
+           error: lastErr ? lastErr.message : '目录不可写' };
+}
+function cmBkStamp() {
+  var d = new Date();
+  function p(n, w) { return String(n).padStart(w || 2, '0'); }
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' +
+         p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + p(d.getMilliseconds(), 3);
+}
+function cmBkList(dir, prefix) {
+  try {
+    return fs.readdirSync(dir).filter(function (n) {
+      return n.indexOf(prefix) === 0 && /\.json$/i.test(n);
+    }).sort();
+  } catch (e) { return []; }
+}
+function cmBkInfo() {
+  var r = cmBkDir();
+  if (!r.ok) return Object.assign({ count: 0, latest: null }, r);
+  var files = cmBkList(r.dir, '');
+  var latest = null, latestMs = 0;
+  files.forEach(function (n) {
+    try {
+      var ms = fs.statSync(path.join(r.dir, n)).mtimeMs;
+      if (ms > latestMs) { latestMs = ms; latest = n; }
+    } catch (e) {}
+  });
+  return Object.assign({ count: files.length, latest: latest, latestAt: latestMs || null }, r);
+}
+function cmBkWrite(payload) {
+  var p = payload || {};
+  var content = typeof p.content === 'string' ? p.content : String(p.content == null ? '' : p.content);
+  if (!content || content.length > 25 * 1024 * 1024) return { ok: false, error: '备份数据为空或超过 25MB' };
+  var keep = Math.max(1, Math.min(20, parseInt(p.keep, 10) || 10));
+  var prefix = String(p.prefix || 'class').replace(/[^\w\u4e00-\u9fa5-]/g, '_').slice(0, 40);
+  var r = cmBkDir();
+  if (!r.ok) return { ok: false, error: r.error };
+  var name = prefix + cmBkStamp() + '-' + Math.random().toString(36).slice(2, 6) + '.json';
+  var target = path.join(r.dir, name), tmp = target + '.tmp-' + process.pid;
+  try {
+    fs.writeFileSync(tmp, content, 'utf8');       // 先写临时文件再改名：中途掉电不留半截 JSON
+    fs.renameSync(tmp, target);
+  } catch (e) {
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (e2) {}
+    return { ok: false, error: e.message };
+  }
+  /* 滚动清理按「所有备份文件」算，不按当前班级前缀 —— 班级改名后旧前缀的备份
+     也必须纳入上限，否则每次改名都留下一组永远清不掉的旧文件（探针实测踩到）。 */
+  /* 按修改时间排，不按文件名：班级改名后前缀不同，按名字排会把「新文件」当最旧删掉（探针实踩） */
+  var olds = cmBkList(r.dir, '').filter(function (n) { return n.indexOf('-backup-') > 0; })
+    .map(function (n) {
+      var ms = 0;
+      try { ms = fs.statSync(path.join(r.dir, n)).mtimeMs; } catch (e) {}
+      return { name: n, ms: ms };
+    }).sort(function (a, b) { return a.ms - b.ms; }).map(function (x) { return x.name; });
+  var removed = 0;
+  for (var i = 0; i < olds.length - keep; i++) {
+    try { fs.unlinkSync(path.join(r.dir, olds[i])); removed++; } catch (e) {}
+  }
+  return { ok: true, name: name, dir: r.dir, fallback: r.fallback, removed: removed };
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -341,6 +422,16 @@ app.whenReady().then(function () {
     }
   } catch (e) { console.log('[updater] leftover cleanup skipped: ' + e.message); }
   setupUpdater();
+
+  /* v1.7.26：自动备份受控桥。只在主进程解析/写入 data 目录，页面无法传路径。 */
+  ipcMain.handle('cm-backup-info', function () { return cmBkInfo(); });
+  ipcMain.handle('cm-backup-write', function (e, payload) { return cmBkWrite(payload); });
+  ipcMain.handle('cm-backup-open', function () {
+    var r = cmBkDir();
+    if (!r.ok) return r;
+    try { shell.openPath(r.dir); } catch (e) { return { ok: false, error: e.message }; }
+    return { ok: true, dir: r.dir };
+  });
 
   /* v1.7.24：页面侧 blob 下载补一次「另存为」
      —— 档案导出（PNG / 批量 zip / Excel）走 URL.createObjectURL + a[download]，

@@ -22,6 +22,13 @@ contextBridge.exposeInMainWorld('__CM_UPDATER', {
   }
 });
 
+/* v1.7.26 自动备份：页面只提交数据文本与保留份数，目录由主进程定死（软件目录/data） */
+contextBridge.exposeInMainWorld('__CM_BACKUP', {
+  info: function () { return ipcRenderer.invoke('cm-backup-info'); },
+  write: function (payload) { return ipcRenderer.invoke('cm-backup-write', payload); },
+  open: function () { return ipcRenderer.invoke('cm-backup-open'); }
+});
+
 /* 反馈邮件：页面侧只能唤起系统邮件客户端（收件人与主题在主进程定死） */
 contextBridge.exposeInMainWorld('__CM_FEEDBACK', {
   mail: function () { return ipcRenderer.invoke('cm-feedback-mail'); }
