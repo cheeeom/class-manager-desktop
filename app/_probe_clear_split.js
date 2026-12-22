@@ -1,5 +1,5 @@
 /* 一次性探针：验证 v1.7.21 桌面补丁的两处修复（清空入口拆分后的桌面口径）
-   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --disable-gpu --in-process-gpu _probe_clear_split.js
+   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --in-process-gpu _probe_clear_split.js
    验证点：
      ① 「💣 清空并同步所有设备」按钮存在但被隐藏（桌面无云端）
      ② 危险区说明已换成桌面口径（不含"连云端一起清空"这类假描述）
@@ -10,7 +10,7 @@ const path = require('path');
 const os = require('os');
 
 app.setPath('userData', path.join(os.tmpdir(), 'cm_probe_clear_' + Date.now()));
-app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('in-process-gpu');
 
 app.whenReady().then(function () {
   const win = new BrowserWindow({

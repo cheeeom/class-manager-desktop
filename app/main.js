@@ -7,6 +7,12 @@ const crypto = require('crypto');
 
 app.setName('班主任工作台');
 
+/* ---------- GPU 启动支持 ----------
+   部分环境里 Electron 的独立 GPU 子进程会被沙箱掐死（GPU process isn't usable, exit_code=5）。
+   实测 --disable-gpu 无效且会丢掉硬件加速；改用 --in-process-gpu 让 GPU 随主进程启动。
+   必须在 app.ready 之前设置；冒烟与视觉探针也统一走这条，不再传 --disable-gpu。 */
+app.commandLine.appendSwitch('in-process-gpu');
+
 /* ---------- 更新源智能择优（v1.0.8） ----------
    实测（2026-10-07 本机）：github.com 直连 TCP 超时（ERR_CONNECTION_TIMED_OUT 根因），
    而 electron-updater 的 GitHub 源把检查+下载全绑死在 github.com 域；api.github.com

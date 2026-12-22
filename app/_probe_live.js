@@ -12,7 +12,7 @@ const OUT = path.join(__dirname, 'out');
 if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
 
 app.setPath('userData', path.join(os.tmpdir(), 'cm_live_' + Date.now()));
-app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('in-process-gpu');
 
 const R = [];
 function rec(ok, name, extra) {

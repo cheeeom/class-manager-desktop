@@ -15,6 +15,9 @@ const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
+/* 与产品主进程同源的 GPU 启动支持：不再用 --disable-gpu。 */
+app.commandLine.appendSwitch('in-process-gpu');
+
 const OUT = path.join(__dirname, 'out');
 if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
 

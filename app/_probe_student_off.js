@@ -12,7 +12,7 @@
         （updateSyncStatus() 会回写 style.display ⇒ 必须靠 .cm-hide 的 !important 兜住）
      ⑥ 零渲染错误
    运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe \
-         --no-sandbox --disable-gpu --in-process-gpu _probe_student_off.js */
+         --no-sandbox --in-process-gpu _probe_student_off.js */
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const os = require('os');

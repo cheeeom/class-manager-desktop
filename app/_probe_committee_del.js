@@ -1,5 +1,5 @@
 /* 一次性视觉探针：班委页「默认岗也能删 + 删了能恢复」（网页版）
-   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --disable-gpu --in-process-gpu _probe_committee_del.js
+   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --in-process-gpu _probe_committee_del.js
    作用：真浏览器加载网页版 index.html（源文件，非 dist），注入假学生 → 进班委页 →
         走一遍「默认 8 岗都有删除按钮 → 删体育委员 → 卡片消失+恢复条出现 →
         点恢复条 → 面板 → 恢复 → 卡片回来 → 再删在任的班长（任命与标签要一起清）」，
@@ -15,7 +15,7 @@ const OUT = path.join(__dirname, 'out');
 if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
 
 app.setPath('userData', path.join(os.tmpdir(), 'cm_probe_commdel_' + Date.now()));
-app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('in-process-gpu');
 
 app.whenReady().then(function () {
   const win = new BrowserWindow({

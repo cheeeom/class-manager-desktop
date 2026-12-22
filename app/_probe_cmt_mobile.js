@@ -10,7 +10,7 @@ const OUT = path.join(__dirname, 'out');
 if (!fs.existsSync(OUT)) fs.mkdirSync(OUT, { recursive: true });
 
 app.setPath('userData', path.join(os.tmpdir(), 'cm_probe_cmtm_' + Date.now()));
-app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('in-process-gpu');
 
 app.whenReady().then(function () {
   const win = new BrowserWindow({

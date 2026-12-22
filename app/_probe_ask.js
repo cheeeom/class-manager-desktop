@@ -12,7 +12,7 @@
      ⑥ 点「清空」→ 座位清零、提示语出现
      ⑦ 暗色下卡片是深色底，不是白块
      ⑧ 零渲染错误
-   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --disable-gpu --in-process-gpu _probe_ask.js */
+   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --in-process-gpu _probe_ask.js */
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const os = require('os');

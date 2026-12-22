@@ -1,5 +1,5 @@
 /* 一次性探针：验证 v1.7.24 加的「blob 下载另存」到底成不成立
-   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --disable-gpu --in-process-gpu _probe_download.js
+   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --in-process-gpu _probe_download.js
 
    为什么要这个探针：main.js 里那段 will-download 拦截有个前提假设 ——
    「页面用 URL.createObjectURL + a[download] 触发的下载，会走 session 的 will-download，
@@ -21,7 +21,7 @@ const fs = require('fs');
 const TMP = path.join(os.tmpdir(), 'cm_probe_download_' + Date.now());
 fs.mkdirSync(TMP, { recursive: true });
 app.setPath('userData', TMP);
-app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('in-process-gpu');
 
 const TARGET = path.join(TMP, '导出测试-张三.png');
 const PAYLOAD = 'PNGDATA-' + 'x'.repeat(2048);   // 假 PNG 字节，只为比大小

@@ -405,3 +405,11 @@
 - **验证**：网页 `_v3154_test.js` 9 项 + `_v3933` 两条旧断言同步（SVG 后不再有 CSS 圆角/字号 clamp；渐变改为品牌固定色不跟主题），网页 **133 套全绿**；桌面 `_v_desktop_test.js` **32 项全绿**（新增 ㉞）；`_probe_splash.js` 改查 `<svg path.c>`（原按 `<img naturalWidth>` 判，会误报），三帧描线逐帧推进、verdict=PASS；源码冒烟 + 解包冒烟 `version=1.7.27 / consoleErrors=[] / PASS`；asar 内 `splash.html` 已含新盘面 id。
 - **产物**：`D:/_cm_build/class-manager-desktop-Setup-1.7.27.exe` 84,013,195 B、`latest.yml` 373 B。版本号三联 + baseWeb v3.15.4 跟齐。**未发 Release**。
 - **网页版**：v3.15.4 已本地提交 `10ca313`，未推送远端；远端仍是 v3.15.3。
+
+## 2026-12-15（v1.7.27 发版 + GPU 启动支持 + 文档校准）
+
+- **v1.7.27 已发 Release（Latest）**：tag 指向 `c3e0ce5`，四资产 `class-manager-desktop-Setup-1.7.27.exe`（84,013,151 B）/ `.blockmap` / `ClassManager-Setup.exe` 稳定副本（同字节）/ `latest.yml` 的 sha256 与本地逐一匹配；asar 内 `splash.html` 已确认含 C 标路径与描线。上一节「未发 Release」状态作废。
+- **网页版同日上线 v3.15.4**：远端 main `0084ec6d`，Pages 生效，CACHE_NAME = `class-manager-v3.15.4`（此记录属网页仓，桌面侧只作对照）。
+- **GPU 启动支持（`ee4b4e0`，编码完成，未发版，随 v1.7.28）**：老板要求「别再用 --disable-gpu」——主进程 `app.ready` 前 `appendSwitch('in-process-gpu')`；`_probe_splash.js` / `_probe_backup.js` 清掉全部 `--disable-gpu` / `disableHardwareAcceleration()`；测试补 GPU 基线契约后仍 **32 通过 / 0 失败**；splash 探针此前因沙箱 GPU 进程退出码 5 跑不起来，改后实跑 PASS，backup 探针 consoleErrors=0。
+- **LICENSE v1.0 → v2.0 同步**：桌面仓 LICENSE 原是「保留所有权利 · 非商业使用许可」，与落地页卖 Pro 的口径冲突；现从网页仓照搬双轨制 v2.0（社区版免费 + 个人买断 + 机构年度授权，协议本身即适用桌面版）。
+- **文档校准（AGENTS / README / PROGRESS）**：AGENTS 基线更新至 `ee4b4e0` · baseWeb v3.15.4 · 32 套断言 · 26 条补丁，补 v1.7.26/27 修复史、备份/换机中心/启动画/GPU 知识与两条新探针；README 授权行改双轨制 v2.0、下载直链改 `ClassManager-Setup.exe`、artifactName 配套要求改为「带版本号 + 固定名副本 + latest.yml」；落地页 `index.html` 本体已是新口径，未动。

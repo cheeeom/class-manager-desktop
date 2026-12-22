@@ -8,7 +8,7 @@
      ④ 配色跟随主题 —— 浅色/暗色两次同步，推给主进程的值 == 当时算出来的 --bg / --text-secondary
      ⑤ 皮肤也跟得上 —— 切 data-skin 后再同步一次
      ⑥ 零渲染错误
-   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --disable-gpu --in-process-gpu _probe_titlebar.js */
+   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --in-process-gpu _probe_titlebar.js */
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const os = require('os');

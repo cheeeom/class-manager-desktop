@@ -1,6 +1,7 @@
 # 班主任工作台 · 桌面版落地页
 
-> **授权方式**：保留所有权利 · 非商业使用许可 · 可免费使用与转发原版，禁止商用、禁止改名换皮、禁止删署名。
+> **授权方式**：双轨制（协议 v2.0，2026-12-01 生效）——社区版免费（进阶页面需个人买断 Pro 解锁），
+> 个人买断版一次买断永久使用，学校 / 机构 / 区县按授权座位购年度授权。
 > 完整条款见 [LICENSE](LICENSE)。
 
 线上地址：https://cheeeom.github.io/class-manager-desktop/
@@ -30,13 +31,17 @@
 下载链接使用稳定地址（永远指向最新 Release 附件）：
 
 ```
-https://github.com/cheeeom/class-manager-desktop/releases/latest/download/班主任工作台-Setup.exe
+https://github.com/cheeeom/class-manager-desktop/releases/latest/download/ClassManager-Setup.exe
 ```
 
-**配套要求**：electron-builder 的 `artifactName` 固定为 `班主任工作台-Setup.exe`（不带版本号），否则该链接在下次发版后会失效。
+国内节点另有腾讯云 COS 直连（落地页内已内置），GitHub 直链下不动时可走它。
+
+**配套要求**（缺一更新链会断）：
+- electron-builder 的 `artifactName` 固定为 `${name}-Setup-${version}`（带版本号），保证 `latest.yml` 的 `url` 逐字一致；
+- 每次 Release 须附 `ClassManager-Setup.exe` 固定名副本（GitHub 会剥中文资产名，英文直链才有效）+ `latest.yml`。
 
 ## 待替换项
 
 - 仓库名若不叫 `class-manager-desktop`：全局替换该字符串。
-- 页脚「独立开发，免费分享」可换成真实署名。
 - 功能描述按桌面版实际模块微调。
+- 页脚署名如需变更，注意保留「© 2026 chee · 保留所有权利」。

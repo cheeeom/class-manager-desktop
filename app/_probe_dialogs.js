@@ -5,7 +5,7 @@
      ③ 关于卡 —— 桌面自建
      ④ 引导气泡 —— .cmDesk-guide
    量的是：遮罩色 / 模糊 / 圆角 / 阴影 / 宽度 / 入场动画 / 层级，六项对齐才算同一套。
-   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --disable-gpu --in-process-gpu _probe_dialogs.js */
+   运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe --no-sandbox --in-process-gpu _probe_dialogs.js */
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const os = require('os');

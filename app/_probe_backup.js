@@ -9,8 +9,8 @@ const fs = require('fs');
 const BK = path.join(os.tmpdir(), 'cm_bk_probe_' + Date.now());
 process.env.CM_BK_DIR = BK;                        // 备份目录隔离
 app.setPath('userData', path.join(os.tmpdir(), 'cm_bk_probe_ud_' + Date.now()));
-app.commandLine.appendSwitch('disable-gpu');
 /* 直接加载真实主进程：IPC 桥、目录解析、清理逻辑全走产品代码，探针只驱动页面。
+   GPU 启动支持由主进程的 in-process-gpu 统一处理，不再传 --disable-gpu。
    不能用 CM_SMOKE=1 —— 主进程那套 5 秒自动退出探针会抢在备份用例跑完前 app.exit。 */
 require('./main.js');
 

@@ -214,6 +214,9 @@ t('⑤主进程安全基线', () => {
   has(m, 'CM_SMOKE', '冒烟自检入口');
   has(m, 'autoInstallOnAppQuit', '更新器：退出自装');
   has(m, 'autoDownload = false', '更新器：发现新版先问用户，不自动下载');
+  has(m, "app.commandLine.appendSwitch('in-process-gpu')", 'GPU 启动走进程内模式（不再 --disable-gpu）');
+  notHas(m, "appendSwitch('disable-gpu')", '不禁用 GPU 子进程开关');
+  notHas(m, 'disableHardwareAcceleration', '不禁用硬件加速');
   has(m, "'cm-upd-download'", '下载 IPC 通道（弹窗选「立即更新」用）');
   has(m, "require('electron-updater')", '更新器接线');
   has(m, "if (!app.isPackaged && !process.env.CM_UPDTEST) return null", '开发模式跳过更新器（CM_UPDTEST 端到端验证例外）');
@@ -861,8 +864,8 @@ t('㉝ 自动备份落在软件目录 data + 换机中心桌面化（v1.7.26）'
   notHas(hub, '网页版', '对外口径不提网页版');
   has(css, '.cmBkPath', '长备份目录可断行');
   has(css, '.cmDeskMigrate', '换机卡样式');
-  ok(pkg.version === '1.7.27', '桌面版本号应为 1.7.27，实际 ' + pkg.version);
-  ok(pkg.baseWeb === 'v3.15.4', '跟版号应为 v3.15.4，实际 ' + pkg.baseWeb);
+  ok(pkg.version === '1.7.28', '桌面版本号应为 1.7.28，实际 ' + pkg.version);
+  ok(pkg.baseWeb === 'v3.15.8', '跟版号应为 v3.15.8，实际 ' + pkg.baseWeb);
 });
 
 t('㉞启动画面：当前 C 标 + 一笔 C 描线（与网页同源）', () => {

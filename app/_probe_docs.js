@@ -8,7 +8,7 @@
      ④ 主题跟随应用：暗色下 src 带 ?theme=dark，且文档根节点挂上 .dark、背景真的变深
      ⑤ Esc 关闭　⑥ 点遮罩关闭　⑦ 零渲染错误
    运行：env -u ELECTRON_RUN_AS_NODE ./node_modules/electron/dist/electron.exe \
-         --no-sandbox --disable-gpu --in-process-gpu _probe_docs.js */
+         --no-sandbox --in-process-gpu _probe_docs.js */
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const os = require('os');
